@@ -9,6 +9,9 @@ from dcc_mcp_core.skill import skill_entry, skill_error, skill_exception, skill_
 SCHEMA_NAME = "dcc-mcp/model-state"
 SCHEMA_VERSION = 1
 CHECK_NAMES = ("parts", "hierarchy", "materials", "uv_coverage", "non_manifold", "euler")
+_UV_SET_NAMES = frozenset(("uv", "uv2", "uv3"))
+_MAX_MATERIAL_BINDINGS = 64
+_MAX_OBJECT_ANCESTORS = 64
 
 
 def _call(value: Any, method: str, default: Any = None) -> Any:
@@ -53,7 +56,18 @@ def _bounds(geometry: Any) -> Optional[dict[str, list[float]]]:
 
 
 def _attribute_names(geometry: Any, method: str) -> Iterable[str]:
-    attributes = _call(geometry, method, []) or []
+    function = getattr(geometry, method, None)
+    attributes = []
+    if callable(function):
+        try:
+            attributes = list(function() or [])
+        except Exception:  # noqa: BLE001
+            attributes = []
+    elif function is not None:
+        try:
+            attributes = list(function)
+        except (TypeError, ValueError):
+            attributes = []
     for attribute in attributes:
         name = _call(attribute, "name")
         if name:
@@ -63,20 +77,32 @@ def _attribute_names(geometry: Any, method: str) -> Iterable[str]:
 def _uv_sets(geometry: Any) -> int:
     names = set()
     for method in ("vertexAttribs", "pointAttribs", "primAttribs", "globalAttribs"):
-        names.update(name for name in _attribute_names(geometry, method) if name.lower() == "uv")
+        names.update(name.lower() for name in _attribute_names(geometry, method) if name.lower() in _UV_SET_NAMES)
     return len(names)
 
 
-def _material_name(geometry: Any) -> Optional[str]:
-    for attribute_name in ("shop_materialpath", "sop_materialpath", "material"):
-        attribute = _call_with_args(geometry, "findPrimAttrib", attribute_name)
-        if attribute is None:
-            continue
-        primitive = _call_with_args(geometry, "prim", 0)
+def _material_bindings(geometry: Any) -> tuple[Optional[str], Optional[list[str]], bool]:
+    attribute = None
+    for candidate in ("shop_materialpath", "sop_materialpath", "material"):
+        attribute = _call_with_args(geometry, "findPrimAttrib", candidate)
+        if attribute is not None:
+            break
+    if attribute is None:
+        return None, None, False
+
+    primitive_count = _count(geometry, "primCount")
+    if primitive_count is None:
+        return None, None, True
+    names = []
+    truncated = False
+    for index in range(min(primitive_count, _MAX_MATERIAL_BINDINGS)):
+        primitive = _call_with_args(geometry, "prim", index)
         value = _call_with_args(primitive, "attribValue", attribute)
-        if value:
-            return str(value)
-    return None
+        name = str(value) if value else None
+        if name not in names:
+            names.append(name)
+    truncated = primitive_count > _MAX_MATERIAL_BINDINGS
+    return (names[0] if len(names) == 1 else None), names, truncated
 
 
 def _is_manifold(geometry: Any) -> Optional[bool]:
@@ -88,6 +114,18 @@ def _is_manifold(geometry: Any) -> Optional[bool]:
 
 def _transform(node: Any) -> tuple[dict[str, Any], Optional[list[float]]]:
     parent = _call(node, "parent")
+    if parent is not None and _call(parent, "worldTransform") is not None:
+        return _transform_from_parent(parent)
+    for _ in range(_MAX_OBJECT_ANCESTORS):
+        if parent is None or _call(parent, "type") == "obj":
+            break
+        parent = _call_with_args(parent, "creator")
+    else:
+        return {}, None
+    return _transform_from_parent(parent)
+
+
+def _transform_from_parent(parent: Any) -> tuple[dict[str, Any], Optional[list[float]]]:
     transform: dict[str, Any] = {}
     parent_path = _call(parent, "path")
     if parent_path:
@@ -118,15 +156,24 @@ def _build_state(node: Any, geometry: Any) -> dict[str, Any]:
     }
     if any(value is None for value in counts.values()):
         partial = True
+    material, material_bindings, material_unavailable = _material_bindings(geometry)
+    if material_unavailable:
+        unavailable.add("materials")
+        partial = True
 
     mesh = {
         "name": node_name,
         "uv_sets": _uv_sets(geometry),
-        "material": _material_name(geometry),
+        "material": material,
         "is_non_manifold": False,
         "vertex_count": counts["vertex_count"] or 0,
     }
     mesh.update({key: value for key, value in counts.items() if value is not None})
+    if material_bindings:
+        mesh["material_bindings"] = material_bindings
+        if len(material_bindings) > 1:
+            unavailable.add("materials")
+            partial = True
     bounds = _bounds(geometry)
     if bounds is not None:
         mesh["bounds"] = bounds
