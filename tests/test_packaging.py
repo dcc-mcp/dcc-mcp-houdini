@@ -41,11 +41,11 @@ def _windows_powershell() -> Path:
 def _runtime_core_wheel_name() -> str:
     machine = runtime_platform.machine().lower()
     if sys.platform == "win32":
-        return "dcc_mcp_core-0.20.14-cp38-abi3-win_amd64.whl"
+        return "dcc_mcp_core-0.22.2-cp38-abi3-win_amd64.whl"
     if sys.platform == "darwin":
-        return "dcc_mcp_core-0.20.14-cp38-abi3-macosx_10_12_x86_64.macosx_11_0_arm64.macosx_10_12_universal2.whl"
+        return "dcc_mcp_core-0.22.2-cp38-abi3-macosx_10_12_x86_64.macosx_11_0_arm64.macosx_10_12_universal2.whl"
     architecture = "aarch64" if machine in {"aarch64", "arm64"} else "x86_64"
-    return "dcc_mcp_core-0.20.14-cp38-abi3-manylinux_2_17_{}.manylinux2014_{}.whl".format(
+    return "dcc_mcp_core-0.22.2-cp38-abi3-manylinux_2_17_{}.manylinux2014_{}.whl".format(
         architecture,
         architecture,
     )
@@ -195,28 +195,28 @@ def test_assemble_houdini_package_can_pin_validated_core(
     dist_dir.mkdir()
     adapter_wheel = dist_dir / "dcc_mcp_houdini-{}-py3-none-any.whl".format(version)
     adapter_wheel.write_bytes(b"adapter")
-    core_wheel = tmp_path / "dcc_mcp_core-0.20.14-cp38-abi3-win_amd64.whl"
+    core_wheel = tmp_path / "dcc_mcp_core-0.22.2-cp38-abi3-win_amd64.whl"
     core_wheel.write_bytes(b"core")
 
     def fail_resolve(min_version=pkg.MIN_CORE_VERSION):
         raise AssertionError("explicit core version should skip PyPI latest resolution")
 
     def download_core_wheels(version_arg, platform, dest_dir):
-        assert version_arg == "0.20.14"
+        assert version_arg == "0.22.2"
         assert platform == "win64"
         return [core_wheel]
 
     monkeypatch.setattr(pkg, "resolve_core_version", fail_resolve)
     monkeypatch.setattr(pkg, "download_core_wheels", download_core_wheels)
 
-    zip_path = pkg.assemble("win64", dist_dir, tmp_path / "out", core_version="0.20.14")
+    zip_path = pkg.assemble("win64", dist_dir, tmp_path / "out", core_version="0.22.2")
 
     with zipfile.ZipFile(zip_path) as zf:
         names = set(zf.namelist())
         readme = zf.read("dcc_mcp_houdini/README.txt").decode("utf-8")
     assert "dcc_mcp_houdini/wheels/{}".format(core_wheel.name) in names
-    assert "dcc-mcp-core wheels: 0.20.14" in readme
-    assert "Core bundle policy: explicit validated dcc-mcp-core 0.20.14." in readme
+    assert "dcc-mcp-core wheels: 0.22.2" in readme
+    assert "Core bundle policy: explicit validated dcc-mcp-core 0.22.2." in readme
 
 
 def test_verify_quickinstall_zip_rejects_bundled_core_drift(tmp_path: Path) -> None:
@@ -230,7 +230,7 @@ def test_verify_quickinstall_zip_rejects_bundled_core_drift(tmp_path: Path) -> N
     )
 
     with pytest.raises(RuntimeError, match="Bundled core drift"):
-        pkg.verify_quickinstall_zip(zip_path, "win64", expected_core_version="0.20.14")
+        pkg.verify_quickinstall_zip(zip_path, "win64", expected_core_version="0.22.2")
 
 
 def test_verify_quickinstall_zip_rejects_python_specific_core_only(tmp_path: Path) -> None:
@@ -240,11 +240,11 @@ def test_verify_quickinstall_zip_rejects_python_specific_core_only(tmp_path: Pat
     _write_quickinstall_zip(
         zip_path,
         "dcc_mcp_houdini-{}-py3-none-any.whl".format(pkg.get_package_version()),
-        "dcc_mcp_core-0.20.14-cp37-cp37m-win_amd64.whl",
+        "dcc_mcp_core-0.22.2-cp37-cp37m-win_amd64.whl",
     )
 
     with pytest.raises(RuntimeError, match="require an abi3 build"):
-        pkg.verify_quickinstall_zip(zip_path, "win64", expected_core_version="0.20.14")
+        pkg.verify_quickinstall_zip(zip_path, "win64", expected_core_version="0.22.2")
 
 
 def test_verify_quickinstall_zip_rejects_unknown_core_abi_even_with_valid_wheel(
@@ -255,13 +255,13 @@ def test_verify_quickinstall_zip_rejects_unknown_core_abi_even_with_valid_wheel(
     _write_quickinstall_zip(
         zip_path,
         "dcc_mcp_houdini-{}-py3-none-any.whl".format(pkg.get_package_version()),
-        "dcc_mcp_core-0.20.14-cp37-cp37m-win_amd64.whl",
-        "dcc_mcp_core-0.20.14-cp38-abi3-win_amd64.whl",
-        "dcc_mcp_core-0.20.14-cp38-cp38evil-win_amd64.whl",
+        "dcc_mcp_core-0.22.2-cp37-cp37m-win_amd64.whl",
+        "dcc_mcp_core-0.22.2-cp38-abi3-win_amd64.whl",
+        "dcc_mcp_core-0.22.2-cp38-cp38evil-win_amd64.whl",
     )
 
     with pytest.raises(RuntimeError, match="unsupported interpreter/ABI"):
-        pkg.verify_quickinstall_zip(zip_path, "win64", expected_core_version="0.20.14")
+        pkg.verify_quickinstall_zip(zip_path, "win64", expected_core_version="0.22.2")
 
 
 @pytest.mark.parametrize(
@@ -281,13 +281,13 @@ def test_verify_quickinstall_zip_rejects_ambiguous_vendor_wheel_set(
     _write_quickinstall_zip(
         zip_path,
         "dcc_mcp_houdini-{}-py3-none-any.whl".format(version),
-        "dcc_mcp_core-0.20.14-cp37-cp37m-win_amd64.whl",
-        "dcc_mcp_core-0.20.14-cp38-abi3-win_amd64.whl",
+        "dcc_mcp_core-0.22.2-cp37-cp37m-win_amd64.whl",
+        "dcc_mcp_core-0.22.2-cp38-abi3-win_amd64.whl",
         additional_wheel.format(version=version),
     )
 
     with pytest.raises(RuntimeError, match="vendor wheel set"):
-        pkg.verify_quickinstall_zip(zip_path, "win64", expected_core_version="0.20.14")
+        pkg.verify_quickinstall_zip(zip_path, "win64", expected_core_version="0.22.2")
 
 
 def test_verify_quickinstall_zip_requires_scene_load_hook(tmp_path: Path) -> None:
@@ -297,12 +297,12 @@ def test_verify_quickinstall_zip_requires_scene_load_hook(tmp_path: Path) -> Non
     _write_quickinstall_zip(
         zip_path,
         "dcc_mcp_houdini-{}-py3-none-any.whl".format(pkg.get_package_version()),
-        "dcc_mcp_core-0.20.14-cp38-abi3-win_amd64.whl",
+        "dcc_mcp_core-0.22.2-cp38-abi3-win_amd64.whl",
         include_scene_hook=False,
     )
 
     with pytest.raises(RuntimeError, match="/scripts/456.py"):
-        pkg.verify_quickinstall_zip(zip_path, "win64", expected_core_version="0.20.14")
+        pkg.verify_quickinstall_zip(zip_path, "win64", expected_core_version="0.22.2")
 
 
 def test_verify_quickinstall_zip_requires_ui_ready_hook(tmp_path: Path) -> None:
@@ -312,12 +312,12 @@ def test_verify_quickinstall_zip_requires_ui_ready_hook(tmp_path: Path) -> None:
     _write_quickinstall_zip(
         zip_path,
         "dcc_mcp_houdini-{}-py3-none-any.whl".format(pkg.get_package_version()),
-        "dcc_mcp_core-0.20.14-cp38-abi3-win_amd64.whl",
+        "dcc_mcp_core-0.22.2-cp38-abi3-win_amd64.whl",
         include_ui_ready=False,
     )
 
     with pytest.raises(RuntimeError, match="/python3\\.7libs/uiready\\.py"):
-        pkg.verify_quickinstall_zip(zip_path, "win64", expected_core_version="0.20.14")
+        pkg.verify_quickinstall_zip(zip_path, "win64", expected_core_version="0.22.2")
 
 
 def test_verify_quickinstall_zip_prints_version_matrix(tmp_path: Path) -> None:
@@ -327,14 +327,14 @@ def test_verify_quickinstall_zip_prints_version_matrix(tmp_path: Path) -> None:
     _write_quickinstall_zip(
         zip_path,
         "dcc_mcp_houdini-{}-py3-none-any.whl".format(pkg.get_package_version()),
-        "dcc_mcp_core-0.20.14-cp37-cp37m-win_amd64.whl",
-        "dcc_mcp_core-0.20.14-cp38-abi3-win_amd64.whl",
+        "dcc_mcp_core-0.22.2-cp37-cp37m-win_amd64.whl",
+        "dcc_mcp_core-0.22.2-cp38-abi3-win_amd64.whl",
     )
 
-    matrix = pkg.verify_quickinstall_zip(zip_path, "win64", expected_core_version="0.20.14")
+    matrix = pkg.verify_quickinstall_zip(zip_path, "win64", expected_core_version="0.22.2")
 
     assert matrix["adapter"] == pkg.get_package_version()
-    assert matrix["core"] == "0.20.14"
+    assert matrix["core"] == "0.22.2"
     assert matrix["server"] == pkg.get_package_version()
     assert matrix["cli"] == pkg.get_package_version()
     assert matrix["python_min"] == "3.7"
@@ -679,31 +679,31 @@ def test_pick_core_wheels_selects_only_runtime_compatible_native_tags() -> None:
     pkg = _load_packaging_script()
 
     files = [
-        {"filename": "dcc_mcp_core-0.20.14-cp37-cp37m-win_amd64.whl"},
-        {"filename": "dcc_mcp_core-0.20.14-cp38-abi3-win_amd64.whl"},
-        {"filename": "dcc_mcp_core-0.20.14-py3-none-any.whl"},
+        {"filename": "dcc_mcp_core-0.22.2-cp37-cp37m-win_amd64.whl"},
+        {"filename": "dcc_mcp_core-0.22.2-cp38-abi3-win_amd64.whl"},
+        {"filename": "dcc_mcp_core-0.22.2-py3-none-any.whl"},
     ]
 
     py37 = pkg.pick_core_wheel_files(files, "win64", python_version=(3, 7))
     py312 = pkg.pick_core_wheel_files(files, "win64", python_version=(3, 12))
 
-    assert [item["filename"] for item in py37] == ["dcc_mcp_core-0.20.14-cp37-cp37m-win_amd64.whl"]
-    assert [item["filename"] for item in py312] == ["dcc_mcp_core-0.20.14-cp38-abi3-win_amd64.whl"]
+    assert [item["filename"] for item in py37] == ["dcc_mcp_core-0.22.2-cp37-cp37m-win_amd64.whl"]
+    assert [item["filename"] for item in py312] == ["dcc_mcp_core-0.22.2-cp38-abi3-win_amd64.whl"]
 
 
 def test_core_02014_wheel_matrix_rejects_macos_python37_and_accepts_declared_floors() -> None:
     pkg = _load_packaging_script()
     files = [
-        {"filename": "dcc_mcp_core-0.20.14-cp37-cp37m-manylinux_2_17_x86_64.manylinux2014_x86_64.whl"},
-        {"filename": "dcc_mcp_core-0.20.14-cp37-cp37m-win_amd64.whl"},
+        {"filename": "dcc_mcp_core-0.22.2-cp37-cp37m-manylinux_2_17_x86_64.manylinux2014_x86_64.whl"},
+        {"filename": "dcc_mcp_core-0.22.2-cp37-cp37m-win_amd64.whl"},
         {
             "filename": (
-                "dcc_mcp_core-0.20.14-cp38-abi3-macosx_10_12_x86_64.macosx_11_0_arm64.macosx_10_12_universal2.whl"
+                "dcc_mcp_core-0.22.2-cp38-abi3-macosx_10_12_x86_64.macosx_11_0_arm64.macosx_10_12_universal2.whl"
             )
         },
-        {"filename": "dcc_mcp_core-0.20.14-cp38-abi3-manylinux_2_17_x86_64.whl"},
-        {"filename": "dcc_mcp_core-0.20.14-cp38-abi3-win_amd64.whl"},
-        {"filename": "dcc_mcp_core-0.20.14-py3-none-any.whl"},
+        {"filename": "dcc_mcp_core-0.22.2-cp38-abi3-manylinux_2_17_x86_64.whl"},
+        {"filename": "dcc_mcp_core-0.22.2-cp38-abi3-win_amd64.whl"},
+        {"filename": "dcc_mcp_core-0.22.2-py3-none-any.whl"},
     ]
 
     assert pkg.pick_core_wheel_files(files, "macos", python_version=(3, 7)) == []
@@ -723,7 +723,7 @@ def test_generated_bootstrap_fails_closed_before_extracting_unsupported_core_tag
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     mac_wheel = tmp_path / (
-        "dcc_mcp_core-0.20.14-cp38-abi3-macosx_10_12_x86_64.macosx_11_0_arm64.macosx_10_12_universal2.whl"
+        "dcc_mcp_core-0.22.2-cp38-abi3-macosx_10_12_x86_64.macosx_11_0_arm64.macosx_10_12_universal2.whl"
     )
 
     with pytest.raises(RuntimeError, match=r"macOS.*Python 3\.8 or newer"):
@@ -757,7 +757,7 @@ def test_generated_bootstrap_rejects_universal2_on_unsupported_macos_machine_bef
     root = tmp_path / "quickinstall"
     wheels = root / "wheels"
     wheels.mkdir(parents=True)
-    wheel = wheels / "dcc_mcp_core-0.20.14-cp38-abi3-macosx_10_12_universal2.whl"
+    wheel = wheels / "dcc_mcp_core-0.22.2-cp38-abi3-macosx_10_12_universal2.whl"
     with zipfile.ZipFile(wheel, "w") as archive:
         archive.writestr("must-not-extract.txt", "unsupported")
     monkeypatch.setattr(module.sys, "platform", "darwin")
@@ -785,8 +785,8 @@ def test_generated_bootstrap_extracts_only_runtime_selected_core_wheel(
     wheels = root / "wheels"
     wheels.mkdir(parents=True)
     adapter = wheels / "dcc_mcp_houdini-2.0.0-py3-none-any.whl"
-    compatible = wheels / ("dcc_mcp_core-0.20.14-cp38-abi3-manylinux_2_17_x86_64.manylinux2014_x86_64.whl")
-    incompatible = wheels / ("dcc_mcp_core-0.20.14-cp38-abi3-manylinux_2_17_aarch64.manylinux2014_aarch64.whl")
+    compatible = wheels / ("dcc_mcp_core-0.22.2-cp38-abi3-manylinux_2_17_x86_64.manylinux2014_x86_64.whl")
+    incompatible = wheels / ("dcc_mcp_core-0.22.2-cp38-abi3-manylinux_2_17_aarch64.manylinux2014_aarch64.whl")
     with zipfile.ZipFile(adapter, "w") as archive:
         _write_adapter_dist_info(archive, "2.0.0")
         archive.writestr("dcc_mcp_houdini/adapter.txt", "adapter")
@@ -880,7 +880,7 @@ def test_generated_bootstrap_rejects_unknown_core_abi_before_extraction(
     wheels = root / "wheels"
     wheels.mkdir(parents=True)
     adapter = wheels / "dcc_mcp_houdini-2.0.0-py3-none-any.whl"
-    core = wheels / "dcc_mcp_core-0.20.14-cp38-cp38evil-win_amd64.whl"
+    core = wheels / "dcc_mcp_core-0.22.2-cp38-cp38evil-win_amd64.whl"
     with zipfile.ZipFile(adapter, "w"):
         pass
     with zipfile.ZipFile(core, "w") as archive:
@@ -911,8 +911,8 @@ def test_generated_bootstrap_rejects_malformed_additional_core_wheel(
     wheels.mkdir(parents=True)
     names = [
         "dcc_mcp_houdini-2.0.0-py3-none-any.whl",
-        "dcc_mcp_core-0.20.14-cp38-abi3-win_amd64.whl",
-        "dcc_mcp_core-0.20.14-cp38-abi3-notwin_amd64.whl",
+        "dcc_mcp_core-0.22.2-cp38-abi3-win_amd64.whl",
+        "dcc_mcp_core-0.22.2-cp38-abi3-notwin_amd64.whl",
     ]
     for name in names:
         with zipfile.ZipFile(wheels / name, "w"):
@@ -1211,7 +1211,7 @@ def test_assembly_and_generated_bootstrap_require_exact_known_abi_tags(
     expected: bool,
 ) -> None:
     pkg = _load_packaging_script()
-    filename = "dcc_mcp_core-0.20.14-{}-{}-win_amd64.whl".format(python_tag, abi_tag)
+    filename = "dcc_mcp_core-0.22.2-{}-{}-win_amd64.whl".format(python_tag, abi_tag)
     assert pkg._wheel_supports_python(filename, python_version) is expected
     selected = pkg.pick_core_wheel_files(
         [{"filename": filename}],
@@ -1262,7 +1262,7 @@ def test_generated_bootstrap_strictly_parses_platform_and_machine_tags(
     assert spec and spec.loader
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
-    wheel = tmp_path / "dcc_mcp_core-0.20.14-cp38-abi3-{}.whl".format(platform_tag)
+    wheel = tmp_path / "dcc_mcp_core-0.22.2-cp38-abi3-{}.whl".format(platform_tag)
 
     assert module._native_wheel_supports_runtime(wheel, (3, 8), platform_name, machine) is expected
 
@@ -1270,9 +1270,9 @@ def test_generated_bootstrap_strictly_parses_platform_and_machine_tags(
 @pytest.mark.parametrize(
     ("target", "filename"),
     [
-        ("macos", "dcc_mcp_core-0.20.14-cp38-abi3-notmacosx_11_0_universal2.whl"),
-        ("win64", "dcc_mcp_core-0.20.14-cp38-abi3-notwin_amd64.whl"),
-        ("linux", "dcc_mcp_core-0.20.14-cp38-abi3-notmanylinux_2_17_x86_64.whl"),
+        ("macos", "dcc_mcp_core-0.22.2-cp38-abi3-notmacosx_11_0_universal2.whl"),
+        ("win64", "dcc_mcp_core-0.22.2-cp38-abi3-notwin_amd64.whl"),
+        ("linux", "dcc_mcp_core-0.22.2-cp38-abi3-notmanylinux_2_17_x86_64.whl"),
     ],
 )
 def test_package_assembly_rejects_platform_substring_counterexamples(target: str, filename: str) -> None:
@@ -1286,19 +1286,19 @@ def test_resolve_core_version_skips_release_without_cross_platform_abi3(
 ) -> None:
     pkg = _load_packaging_script()
     releases = {
-        "0.20.14": [
-            {"filename": "dcc_mcp_core-0.20.14-cp37-cp37m-win_amd64.whl"},
-            {"filename": "dcc_mcp_core-0.20.14-cp38-abi3-win_amd64.whl"},
-            {"filename": "dcc_mcp_core-0.20.14-cp37-cp37m-manylinux_2_17_x86_64.whl"},
-            {"filename": "dcc_mcp_core-0.20.14-cp38-abi3-manylinux_2_17_x86_64.whl"},
-            {"filename": "dcc_mcp_core-0.20.14-cp38-abi3-macosx_11_0_universal2.whl"},
+        "0.22.2": [
+            {"filename": "dcc_mcp_core-0.22.2-cp37-cp37m-win_amd64.whl"},
+            {"filename": "dcc_mcp_core-0.22.2-cp38-abi3-win_amd64.whl"},
+            {"filename": "dcc_mcp_core-0.22.2-cp37-cp37m-manylinux_2_17_x86_64.whl"},
+            {"filename": "dcc_mcp_core-0.22.2-cp38-abi3-manylinux_2_17_x86_64.whl"},
+            {"filename": "dcc_mcp_core-0.22.2-cp38-abi3-macosx_11_0_universal2.whl"},
         ],
-        "0.20.15": [
-            {"filename": "dcc_mcp_core-0.20.15-cp37-cp37m-win_amd64.whl"},
-            {"filename": "dcc_mcp_core-0.20.15-cp38-abi3-manylinux_2_17_x86_64.whl"},
-            {"filename": "dcc_mcp_core-0.20.15-cp38-abi3-macosx_11_0_universal2.whl"},
+        "0.22.3": [
+            {"filename": "dcc_mcp_core-0.22.3-cp37-cp37m-win_amd64.whl"},
+            {"filename": "dcc_mcp_core-0.22.3-cp38-abi3-manylinux_2_17_x86_64.whl"},
+            {"filename": "dcc_mcp_core-0.22.3-cp38-abi3-macosx_11_0_universal2.whl"},
         ],
     }
     monkeypatch.setattr(pkg, "_fetch_json", lambda _url: {"releases": releases})
 
-    assert pkg.resolve_core_version() == "0.20.14"
+    assert pkg.resolve_core_version() == "0.22.2"

@@ -4,7 +4,7 @@ description: >-
   Typed crowd tools for Houdini. Create a crowd DOP network, attach steering and
   avoidance behaviors, and inspect the crowd graph without simulating it.
 license: MIT
-compatibility: "dcc-mcp-houdini 0.41+, Houdini 19.5+, dcc-mcp-core 0.20.14+"
+compatibility: "dcc-mcp-houdini 0.41+, Houdini 19.5+, dcc-mcp-core 0.22.2+"
 allowed-tools: Bash Read Write Edit
 metadata:
   dcc-mcp:

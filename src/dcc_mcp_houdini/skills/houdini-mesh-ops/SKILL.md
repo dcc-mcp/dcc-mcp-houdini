@@ -6,7 +6,7 @@ description: >-
   loft, lathe, extrude, bevel, inset, bridge, Boolean, edge-loop, radial array,
   mirror, UV, transform, merge, group, normal, triangulate, and convert flows.
 license: MIT
-compatibility: "dcc-mcp-houdini 0.1+, Houdini 20.5+, dcc-mcp-core 0.20.14+"
+compatibility: "dcc-mcp-houdini 0.1+, Houdini 20.5+, dcc-mcp-core 0.22.2+"
 allowed-tools: Bash Read Write Edit
 metadata:
   dcc-mcp:

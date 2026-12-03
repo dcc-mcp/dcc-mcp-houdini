@@ -5,7 +5,7 @@ description: >-
   containers and nodes, wire dependencies, apply bounded parameters, inspect
   work-item state, and cook a graph with an explicit readback contract.
 license: MIT
-compatibility: "dcc-mcp-houdini 0.36+, Houdini 20.5+, dcc-mcp-core 0.20.14+"
+compatibility: "dcc-mcp-houdini 0.36+, Houdini 20.5+, dcc-mcp-core 0.22.2+"
 allowed-tools: Bash Read Write Edit
 metadata:
   dcc-mcp:
