@@ -85,7 +85,7 @@ requiring a Houdini restart. JSON follows Install SOP schema v1 and every
 recovery action is an argv-array `next_steps[].command`.
 
 The Draft 2020-12 contract is loaded from the canonical schema resource
-published by `dcc-mcp-core` 0.20.14 or newer. Source and installed-wheel tests
+published by `dcc-mcp-core` 0.22.2 or newer. Source and installed-wheel tests
 validate the exact public loader and resource; the adapter carries no fallback
 copy of the schema.
 

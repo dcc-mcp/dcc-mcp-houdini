@@ -36,8 +36,7 @@ from dcc_mcp_core.deployment import (
 
 # Core 0.20.41 answers "what goes in a report's ``schema_version``?" itself, so the
 # hand-rolled read below is only the fallback for cores that predate it. Import
-# guardedly: the name does not exist at this adapter's declared floor (0.20.14), so a
-# static import would break every older core at import time rather than at call time.
+# guardedly so an existing older installation can still get a preflight report.
 try:
     from dcc_mcp_core.deployment import install_sop_report_schema_version
 except ImportError:  # Core older than 0.20.41
