@@ -145,7 +145,7 @@ Expected behavior:
 - Pip bootstrap fails: run `hython -m ensurepip --upgrade`, then repeat install.
 - MCP connection refused: Houdini is not running, autostart is disabled
   (`DCC_MCP_HOUDINI_AUTOSTART=0`), or the stable gateway on `9765` is not
-  running. Use `dcc-mcp-cli list` to inspect direct URLs.
+  running. Use `dccmcp list` to inspect direct URLs.
 - Tool missing: call `dcc_capability_manifest` or `search_skills`, then
   `load_skill("<skill-name>")`.
 - Autostart silent: check the Houdini console for a

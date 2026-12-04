@@ -1128,7 +1128,7 @@ Disable autostart by setting DCC_MCP_HOUDINI_AUTOSTART=0.
 Background render children set DCC_MCP_BACKGROUND_RENDER=1; startup hooks must
 not start another MCP adapter when this child-only marker is present.
 Instance ports are assigned by the operating system. Connect through the stable
-gateway at http://127.0.0.1:9765/mcp or discover exact URLs with dcc-mcp-cli.
+gateway at http://127.0.0.1:9765/mcp or discover exact URLs with dccmcp.
 """.format(
         version=version,
         core_version=core_version,

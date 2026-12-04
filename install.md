@@ -210,7 +210,7 @@ extracted directory; the legacy installer predates receipts.
   profile `.dcc-mcp/logs` directory; the original exception also remains in
   the Houdini console.
 - `readiness`: start Houdini, confirm `DCC_MCP_HOUDINI_AUTOSTART` is not `0`,
-  and use `dcc-mcp-cli list` to confirm exactly one live Houdini instance.
+  and use `dccmcp list` to confirm exactly one live Houdini instance.
 - Exit `50`: close every Houdini process using the reported locked artifact and
   repeat the exact command. The installer never terminates Houdini itself.
 - Background renders set `DCC_MCP_BACKGROUND_RENDER=1`; their startup hooks

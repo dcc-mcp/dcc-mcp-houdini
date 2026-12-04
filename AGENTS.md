@@ -34,6 +34,7 @@ AI agent runtimes default to the shared gateway through the `dcc-mcp` skill and
 ```bash
 dccmcp search --query "<task>" --dcc-type houdini
 # Follow the returned next_step before calling the selected tool.
+dccmcp describe <tool-slug>
 dccmcp call <tool-slug> --json '{"key":"value"}'
 ```
 
