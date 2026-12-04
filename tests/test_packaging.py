@@ -1293,10 +1293,10 @@ def test_resolve_core_version_skips_release_without_cross_platform_abi3(
             {"filename": "dcc_mcp_core-0.22.2-cp38-abi3-manylinux_2_17_x86_64.whl"},
             {"filename": "dcc_mcp_core-0.22.2-cp38-abi3-macosx_11_0_universal2.whl"},
         ],
-        "0.20.15": [
-            {"filename": "dcc_mcp_core-0.20.15-cp37-cp37m-win_amd64.whl"},
-            {"filename": "dcc_mcp_core-0.20.15-cp38-abi3-manylinux_2_17_x86_64.whl"},
-            {"filename": "dcc_mcp_core-0.20.15-cp38-abi3-macosx_11_0_universal2.whl"},
+        "0.22.3": [
+            {"filename": "dcc_mcp_core-0.22.3-cp37-cp37m-win_amd64.whl"},
+            {"filename": "dcc_mcp_core-0.22.3-cp38-abi3-manylinux_2_17_x86_64.whl"},
+            {"filename": "dcc_mcp_core-0.22.3-cp38-abi3-macosx_11_0_universal2.whl"},
         ],
     }
     monkeypatch.setattr(pkg, "_fetch_json", lambda _url: {"releases": releases})
