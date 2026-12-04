@@ -20,7 +20,7 @@ the [official installation guide](https://github.com/dcc-mcp/dcc-mcp-agent-plugi
 enable this adapter, and verify that the running instance is registered:
 
 ```powershell
-dcc-mcp-cli list
+dccmcp list
 ```
 
 Then ask your agent:
@@ -55,13 +55,16 @@ Re-run the generator after changing the catalog.
 
 ## Agent workflow
 
-AI agents should use the shared gateway through `dcc-mcp-cli`; IDE users may
-continue to use the MCP endpoint. Prefer typed skills and tools over raw scripts.
+AI agents can use `dccmcp` for discovery and calls; the default local
+profile may call an instance directly, while gateway routing is available.
+IDE users may use the MCP endpoint. Prefer typed skills and tools over raw scripts.
 
 ### Install or update the CLI
 
-`dcc-mcp-cli` is the preferred control path for every shell-capable agent. If
-it is missing, ask the user before installing the latest official release:
+`dccmcp` is the preferred control path for every shell-capable agent.
+The `dcc-mcp-cli` executable remains a compatibility alias. If `dccmcp` is
+missing, even when an older `dcc-mcp-cli` exists, ask the user before
+installing the latest official release:
 
 ```bash
 # Linux/macOS
@@ -74,25 +77,28 @@ powershell -ExecutionPolicy Bypass -c "irm https://raw.githubusercontent.com/dcc
 Keep an official build current through the release manifest:
 
 ```bash
-dcc-mcp-cli update check
-dcc-mcp-cli update apply
+dccmcp update check
+dccmcp update
 ```
 
-`update apply` downloads and stages the latest CLI for the next launch. It
+`update` checks, downloads, and stages the latest CLI for the next launch. It
 does not update a running `dcc-mcp-server`; update that server in its own
 environment.
 
 ```bash
-dcc-mcp-cli dcc-types
-dcc-mcp-cli list
-dcc-mcp-cli search --query "<task>" --dcc-type houdini
-dcc-mcp-cli describe <tool-slug>
-dcc-mcp-cli call <tool-slug> --json '{"key":"value"}'
+dccmcp dcc-types
+dccmcp list
+dccmcp search --query "<task>" --dcc-type houdini
+dccmcp describe <tool-slug>
+dccmcp call <tool-slug> --json '{"key":"value"}'
 ```
 
 `dcc-types` reports release-catalog support; `list` reports live sessions. If a
-tool belongs to an inactive progressive skill, call `dcc-mcp-cli load-skill <skill-name> --dcc-type houdini` before retrying. For post-task improvement,
-attach a stable session id with `--meta-json`, query `dcc-mcp-cli stats --range 24h --session-id <task-id>`, then pass the bounded evidence to the
+search returns a `next_step`, follow it to load a skill, describe the tool, or call
+it as directed. For post-task improvement, route task calls with
+`--require-gateway --agent-session-id <task-id>`, then query
+`dccmcp stats --range 24h --session-id <task-id>`. Direct local MCP calls are not
+included in gateway statistics. Pass the bounded evidence to the
 `review_skill_improvement` prompt from `dcc-mcp-skills-creator`.
 
 
@@ -101,6 +107,7 @@ attach a stable session id with `--meta-json`, query `dcc-mcp-cli stats --range 
 [![Release](https://github.com/dcc-mcp/dcc-mcp-houdini/actions/workflows/release.yml/badge.svg)](https://github.com/dcc-mcp/dcc-mcp-houdini/actions/workflows/release.yml)
 [![PyPI](https://img.shields.io/pypi/v/dcc-mcp-houdini.svg)](https://pypi.org/project/dcc-mcp-houdini/)
 [![Python](https://img.shields.io/badge/python-3.7%2B-blue.svg)](pyproject.toml)
+[![dcc-mcp-core](https://img.shields.io/badge/dcc--mcp--core-%3E%3D0.22.2%2C%3C0.23.0-blue)](https://github.com/dcc-mcp/dcc-mcp-core)
 [![Downloads](https://img.shields.io/github/downloads/dcc-mcp/dcc-mcp-houdini/total.svg)](https://github.com/dcc-mcp/dcc-mcp-houdini/releases)
 [![License](https://img.shields.io/github/license/dcc-mcp/dcc-mcp-houdini.svg)](LICENSE)
 [![Release Assets](https://img.shields.io/github/v/release/dcc-mcp/dcc-mcp-houdini?label=github%20release)](https://github.com/dcc-mcp/dcc-mcp-houdini/releases)
@@ -300,7 +307,7 @@ starts the MCP server unless `DCC_MCP_HOUDINI_AUTOSTART=0`.
 Headless interpreters skip GUI autostart and use `hython -m dcc_mcp_houdini`.
 See [SideFX startup script locations](https://www.sidefx.com/docs/houdini/hom/locations.html).
 
-For Core 0.20.14, quickinstall supports Python 3.7+ on Windows/Linux and Python
+For Core 0.22.2, quickinstall supports Python 3.7+ on Windows/Linux and Python
 3.8+ on macOS. The macOS archive fails closed before extraction on Python 3.7
 because that Core release has no native `cp37` macOS wheel. Default macOS
 registration is `~/Library/Preferences/houdini/<version>/packages`; the
@@ -499,8 +506,8 @@ dcc-mcp-houdini/
   on 22.0.368; 20.5.550 and 21.0.440 ship the hook in their binaries but have no
   GUI-session verification. Older builds fall back to the legacy `123.py` /
   `456.py` hooks.
-- `dcc-mcp-core >= 0.20.14,<0.21.0`
-- Quickinstall bundles the latest non-prerelease `dcc-mcp-core >= 0.20.14,<0.21.0` by default, or the validated `core_version` passed to a release backfill; no old-core pin is active.
+- `dcc-mcp-core >= 0.22.2,<0.23.0`
+- Quickinstall bundles the latest non-prerelease `dcc-mcp-core >= 0.22.2,<0.23.0` by default, or the validated `core_version` passed to a release backfill; no old-core pin is active.
 - Bundled Core wheel matrix: Python 3.7+ on Windows/Linux and Python 3.8+ on macOS; unsupported runtime/tag pairs fail before extraction.
 - See `pyproject.toml` for full dependencies
 

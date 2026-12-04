@@ -15,7 +15,7 @@ dcc_mcp_houdini.stop_server()
 {"mcpServers": {"houdini": {"url": "http://127.0.0.1:9765/mcp"}}}
 ```
 
-The gateway is stable; use `dcc-mcp-cli list` to inspect the transient direct
+The gateway is stable; use `dccmcp list` to inspect the transient direct
 URL for every registered Houdini instance.
 
 ## Progressive loading
@@ -108,7 +108,7 @@ python -m twine check dist/*
 ```
 
 Quickinstall ZIPs contain the adapter wheel, compatible `dcc-mcp-core` wheels,
-Houdini package templates, `123.py`, and install scripts. Core 0.20.14 assets
+Houdini package templates, `123.py`, and install scripts. Core 0.22.2 assets
 support Python 3.7+ on Windows/Linux and Python 3.8+ on macOS; unsupported
 runtime/wheel-tag pairs fail closed before extraction.
 

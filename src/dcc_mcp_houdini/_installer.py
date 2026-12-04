@@ -36,8 +36,8 @@ from dcc_mcp_core.deployment import (
 
 # Core 0.20.41 answers "what goes in a report's ``schema_version``?" itself, so the
 # hand-rolled read below is only the fallback for cores that predate it. Import
-# guardedly: the name does not exist at this adapter's declared floor (0.20.14), so a
-# static import would break every older core at import time rather than at call time.
+# guardedly so an older core installed in a Houdini host still loads this adapter;
+# a static import would break it at import time rather than at call time.
 try:
     from dcc_mcp_core.deployment import install_sop_report_schema_version
 except ImportError:  # Core older than 0.20.41
@@ -47,7 +47,7 @@ from dcc_mcp_houdini.__version__ import __version__
 
 DCC_TYPE = "houdini"
 COMMAND = "dcc-mcp-houdini"
-MIN_CORE_VERSION = "0.20.14"
+MIN_CORE_VERSION = "0.22.2"
 RECEIPT_SCHEMA_VERSION = 1
 # Last-resort value for the report's own ``schema_version`` field, used only when Core's
 # schema document cannot be read at all. See ``report_schema_version()``.
@@ -1734,7 +1734,7 @@ def _failure_result(
             "pip",
             "install",
             "--upgrade",
-            "dcc-mcp-core>={},<0.21.0".format(MIN_CORE_VERSION),
+            "dcc-mcp-core>={},<0.23.0".format(MIN_CORE_VERSION),
         ]
         remediation_id = "upgrade_core_in_selected_hython"
         remediation_description = "Install the supported Core floor into the selected Hython interpreter."
