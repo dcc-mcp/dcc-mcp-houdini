@@ -28,8 +28,10 @@ classifiers = [
 ]
 
 dependencies = [
-    # 0.20.14 is the first release with the canonical Install SOP schema API.
-    "dcc-mcp-core>=0.20.14,<0.21.0",
+    # 0.22.2 is the organization baseline; its cp37 wheels keep the Houdini
+    # Python 3.7 tier supported. Under 0.x semantics every minor bump may break
+    # an adapter, so the requirement stays inside one minor line.
+    "dcc-mcp-core>=0.22.2,<0.23.0",
 ]
 
 [project.optional-dependencies]

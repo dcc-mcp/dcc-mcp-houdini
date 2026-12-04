@@ -6,7 +6,7 @@ description: >-
   inspect connections, and validate cook errors before handing the result to a
   render or compositing workflow.
 license: MIT
-compatibility: "dcc-mcp-houdini 0.38+, Houdini 20.5+, dcc-mcp-core 0.20.14+"
+compatibility: "dcc-mcp-houdini 0.38+, Houdini 20.5+, dcc-mcp-core 0.22.2+"
 allowed-tools: Bash Read Write Edit
 metadata:
   dcc-mcp:
