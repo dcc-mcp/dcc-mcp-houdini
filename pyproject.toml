@@ -28,8 +28,8 @@ classifiers = [
 ]
 
 dependencies = [
-    # 0.20.14 is the first release with the canonical Install SOP schema API.
-    "dcc-mcp-core>=0.20.14,<0.21.0",
+    # Keep the shared Core runtime on the tested 0.22 series.
+    "dcc-mcp-core>=0.22.2,<0.23.0",
 ]
 
 [project.optional-dependencies]

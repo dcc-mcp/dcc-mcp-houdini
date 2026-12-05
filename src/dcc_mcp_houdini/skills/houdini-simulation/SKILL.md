@@ -8,7 +8,7 @@ description: >-
   network, collision, pyro source and gas micro-solver building blocks that
   those solver families need.
 license: MIT
-compatibility: "Python 3.7+, dcc-mcp-houdini 0.38+, Houdini 20.5+, dcc-mcp-core 0.20.14+"
+compatibility: "Python 3.7+, dcc-mcp-houdini 0.38+, Houdini 20.5+, dcc-mcp-core 0.22.2+"
 allowed-tools: Bash Read Write Edit
 metadata:
   dcc-mcp:
