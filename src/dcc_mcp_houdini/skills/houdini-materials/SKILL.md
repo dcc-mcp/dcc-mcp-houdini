@@ -6,7 +6,7 @@ description: >-
   workflows from color, roughness, metallic, normal, or displacement maps. Not
   for generic node graph edits.
 license: MIT
-compatibility: "dcc-mcp-houdini 0.1+, Houdini 18.5+, dcc-mcp-core 0.20.14+"
+compatibility: "dcc-mcp-houdini 0.1+, Houdini 18.5+, dcc-mcp-core 0.22.2+"
 allowed-tools: Bash Read Write Edit
 metadata:
   dcc-mcp:

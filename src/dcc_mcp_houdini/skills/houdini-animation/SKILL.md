@@ -7,7 +7,7 @@ description: >-
   export/import channel JSON; bake channels and trigger bounded
   simulation/cache renders. The canonical timeline API.
 license: MIT
-compatibility: "dcc-mcp-houdini 0.1+, Houdini 20.5+, dcc-mcp-core 0.20.14+"
+compatibility: "dcc-mcp-houdini 0.1+, Houdini 20.5+, dcc-mcp-core 0.22.2+"
 allowed-tools: Bash Read Write Edit
 metadata:
   dcc-mcp:

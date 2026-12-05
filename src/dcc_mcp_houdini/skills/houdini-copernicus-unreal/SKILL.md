@@ -8,7 +8,7 @@ description: >-
   rendering/cooking COP networks, USD/Asset Sync publishing, FBX/HDA export, or
   live Houdini-Engine/SessionSync links.
 license: MIT
-compatibility: "dcc-mcp-houdini 0.45+, Houdini 20.5+, dcc-mcp-core 0.20.14+"
+compatibility: "dcc-mcp-houdini 0.45+, Houdini 20.5+, dcc-mcp-core 0.22.2+"
 allowed-tools: Bash Read Write
 metadata:
   dcc-mcp:

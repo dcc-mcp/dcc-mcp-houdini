@@ -7,7 +7,7 @@ description: >-
   set attributes on an existing prim. Not for USD import, export, prim creation,
   or variant and layer editing.
 license: MIT
-compatibility: "dcc-mcp-houdini 0.1+, Houdini 20.5+, dcc-mcp-core 0.20.14+"
+compatibility: "dcc-mcp-houdini 0.1+, Houdini 20.5+, dcc-mcp-core 0.22.2+"
 allowed-tools: Bash Read Write Edit
 metadata:
   dcc-mcp:

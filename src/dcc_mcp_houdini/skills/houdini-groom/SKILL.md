@@ -5,7 +5,7 @@ description: >-
   optional guides, and animated skin. Use for insect fuzz, creature fur, and
   deformation-ready hair generation. Not for interactive brush sculpting.
 license: MIT
-compatibility: "dcc-mcp-houdini 0.1+, Houdini 22.0+, dcc-mcp-core 0.20.14+"
+compatibility: "dcc-mcp-houdini 0.1+, Houdini 22.0+, dcc-mcp-core 0.22.2+"
 allowed-tools: Bash Read Write Edit
 metadata:
   dcc-mcp:

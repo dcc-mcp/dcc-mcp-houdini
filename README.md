@@ -300,7 +300,7 @@ starts the MCP server unless `DCC_MCP_HOUDINI_AUTOSTART=0`.
 Headless interpreters skip GUI autostart and use `hython -m dcc_mcp_houdini`.
 See [SideFX startup script locations](https://www.sidefx.com/docs/houdini/hom/locations.html).
 
-For Core 0.20.14, quickinstall supports Python 3.7+ on Windows/Linux and Python
+For Core 0.22.2, quickinstall supports Python 3.7+ on Windows/Linux and Python
 3.8+ on macOS. The macOS archive fails closed before extraction on Python 3.7
 because that Core release has no native `cp37` macOS wheel. Default macOS
 registration is `~/Library/Preferences/houdini/<version>/packages`; the
@@ -499,8 +499,8 @@ dcc-mcp-houdini/
   on 22.0.368; 20.5.550 and 21.0.440 ship the hook in their binaries but have no
   GUI-session verification. Older builds fall back to the legacy `123.py` /
   `456.py` hooks.
-- `dcc-mcp-core >= 0.20.14,<0.21.0`
-- Quickinstall bundles the latest non-prerelease `dcc-mcp-core >= 0.20.14,<0.21.0` by default, or the validated `core_version` passed to a release backfill; no old-core pin is active.
+- `dcc-mcp-core >= 0.22.2,<0.23.0`
+- Quickinstall bundles the latest non-prerelease `dcc-mcp-core >= 0.22.2,<0.23.0` by default, or the validated `core_version` passed to a release backfill; no old-core pin is active.
 - Bundled Core wheel matrix: Python 3.7+ on Windows/Linux and Python 3.8+ on macOS; unsupported runtime/tag pairs fail before extraction.
 - See `pyproject.toml` for full dependencies
 

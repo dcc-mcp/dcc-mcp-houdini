@@ -7,7 +7,7 @@ description: >-
   APEX FBX bipeds and plan the whole pipeline; also set rig poses, capture skin
   weights, apply mocap and drive Motion Mixer / Full Body IK.
 license: MIT
-compatibility: "dcc-mcp-houdini 0.1+, Houdini 20.5+, dcc-mcp-core 0.20.14+"
+compatibility: "dcc-mcp-houdini 0.1+, Houdini 20.5+, dcc-mcp-core 0.22.2+"
 allowed-tools: Bash Read Write Edit
 metadata:
   dcc-mcp:

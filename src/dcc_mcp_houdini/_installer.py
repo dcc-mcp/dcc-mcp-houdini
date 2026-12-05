@@ -47,7 +47,7 @@ from dcc_mcp_houdini.__version__ import __version__
 
 DCC_TYPE = "houdini"
 COMMAND = "dcc-mcp-houdini"
-MIN_CORE_VERSION = "0.20.14"
+MIN_CORE_VERSION = "0.22.2"
 RECEIPT_SCHEMA_VERSION = 1
 # Last-resort value for the report's own ``schema_version`` field, used only when Core's
 # schema document cannot be read at all. See ``report_schema_version()``.
@@ -1734,7 +1734,7 @@ def _failure_result(
             "pip",
             "install",
             "--upgrade",
-            "dcc-mcp-core>={},<0.21.0".format(MIN_CORE_VERSION),
+            "dcc-mcp-core>={},<0.23.0".format(MIN_CORE_VERSION),
         ]
         remediation_id = "upgrade_core_in_selected_hython"
         remediation_description = "Install the supported Core floor into the selected Hython interpreter."
