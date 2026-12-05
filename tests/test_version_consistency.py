@@ -53,11 +53,11 @@ def test_pyproject_and_packaging_core_floor_match() -> None:
 
 
 def test_published_install_sop_floor_is_projected_everywhere() -> None:
-    expected = "0.20.14"
+    expected = "0.22.2"
     assert _extract_pyproject_core_floor() == expected
     assert _extract_packaging_min_core_version() == expected
     assert 'MIN_CORE_VERSION = "{}"'.format(expected) in INSTALLER.read_text(encoding="utf-8")
-    assert "dcc-mcp-core >= {},<0.21.0".format(expected) in RUNBOOK.read_text(encoding="utf-8")
+    assert "dcc-mcp-core >= {},<0.23.0".format(expected) in RUNBOOK.read_text(encoding="utf-8")
     ci = CI_WORKFLOW.read_text(encoding="utf-8")
     assert 'DCC_MCP_CORE_FLOOR: "{}"'.format(expected) in ci
     assert "dcc-mcp-core==${DCC_MCP_CORE_FLOOR}" in ci

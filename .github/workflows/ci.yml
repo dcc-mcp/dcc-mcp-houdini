@@ -17,7 +17,7 @@ permissions:
   contents: read
 
 env:
-  DCC_MCP_CORE_FLOOR: "0.20.14"
+  DCC_MCP_CORE_FLOOR: "0.22.2"
   # Commit in dcc-mcp-core that defines the shared VFX Platform baseline. Pinned
   # rather than tracking a branch: the baseline is the source of truth for a hard
   # gate, so it must not change under an adapter build without an explicit bump.
@@ -111,7 +111,7 @@ jobs:
         run: python -m pytest tests/test_install_lifecycle.py
 
   # Every other job pins Core to DCC_MCP_CORE_FLOOR, which keeps the matrix reproducible but
-  # also holds it at 0.20.14 -- a Core minor that breaks the Install SOP contract (0.20.34
+  # also holds it at 0.22.2 -- a Core minor that breaks the Install SOP contract (0.20.34
   # bumped the schema artifact revision) is invisible until someone bumps the pin. This job
   # deliberately runs against the newest published Core, including versions the pin excludes.
   core-latest:

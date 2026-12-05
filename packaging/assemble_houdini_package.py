@@ -40,8 +40,8 @@ from packaging.version import Version
 PACKAGE_ROOT = Path(__file__).resolve().parent.parent
 PYPROJECT = PACKAGE_ROOT / "pyproject.toml"
 CORE_PACKAGE = "dcc-mcp-core"
-MIN_CORE_VERSION = "0.20.14"
-MAX_CORE_VERSION_EXCLUSIVE = "0.21.0"
+MIN_CORE_VERSION = "0.22.2"
+MAX_CORE_VERSION_EXCLUSIVE = "0.23.0"
 PLATFORMS = ("win64", "linux", "macos")
 QUICKINSTALL_PYTHON_FLOORS = {"win64": (3, 7), "linux": (3, 7), "macos": (3, 8)}
 STARTUP_PYTHON_MINORS = tuple(range(7, 15))
@@ -770,7 +770,7 @@ def bootstrap_and_start() -> object:
 
     with capture_bootstrap_errors(
         "houdini",
-        min_core_version="0.20.14",
+        min_core_version="0.22.2",
         phase="quickinstall-bootstrap",
         log_dir=str(root / ".dcc-mcp/logs"),
     ):
@@ -844,7 +844,7 @@ try:
         log_dir = str(Path(root) / ".dcc-mcp/logs") if root else None
         with capture_bootstrap_errors(
             "houdini",
-            min_core_version="0.20.14",
+            min_core_version="0.22.2",
             phase="startup-hook",
             log_dir=log_dir,
         ):

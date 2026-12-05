@@ -14,7 +14,7 @@ entry point is `dcc-mcp-houdini`.
   and `UI Ready Files` symbols in `libOPUI.dll`) but were not verified with a real
   GUI session. Older builds never execute that file and keep using the legacy
   `123.py` and `456.py` hooks, so older hosts are unaffected by its absence.
-- `dcc-mcp-core >= 0.20.14,<0.21.0` and the same `dcc-mcp-houdini` version
+- `dcc-mcp-core >= 0.22.2,<0.23.0` and the same `dcc-mcp-houdini` version
   installed in the selected `hython` environment.
 - Write access to the matching user profile. The installer never edits the
   Houdini application directory.
@@ -35,8 +35,8 @@ satisfy the interactive readiness contract.
 
 The lifecycle supports Windows, macOS, and Linux. Houdini 18.5+ is the host
 floor; the selected build must provide Python 3.7+. The released quickinstall
-bundles Core 0.20.14 native wheels for Python 3.7+ on Windows/Linux and Python
-3.8+ on macOS; Core 0.20.14 publishes no native macOS CPython 3.7 wheel, so that
+bundles Core 0.22.2 native wheels for Python 3.7+ on Windows/Linux and Python
+3.8+ on macOS; Core 0.22.2 publishes no native macOS CPython 3.7 wheel, so that
 quickinstall combination fails closed before vendor extraction. SideFX changes the bundled
 Python minor between Houdini releases, so preflight executes the chosen
 interpreter and, when `hou` is available, checks its reported Houdini version
@@ -134,7 +134,7 @@ Default package registration directories are:
 - Linux: `~/houdini<version>/packages`
 - macOS: `~/Library/Preferences/houdini/<version>/packages`
 
-The Core 0.20.14 quickinstall compatibility matrix is Python 3.7+ on Windows
+The Core 0.22.2 quickinstall compatibility matrix is Python 3.7+ on Windows
 and Linux, and Python 3.8+ on macOS. Use a later Core release only when its
 native wheel tags satisfy the same declared platform floor.
 
