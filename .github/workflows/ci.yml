@@ -77,8 +77,11 @@ jobs:
             --pyproject pyproject.toml
 
   test:
-    name: Test Python ${{ matrix.python-version }} on ${{ matrix.os }}
-    runs-on: ${{ matrix.os }}
+    name: Test Python ${{ matrix.python-version }} on ${{ matrix.python-version == '3.8' && 'ubuntu-24.04' || matrix.os }}
+    # CPython 3.8 has no build for Ubuntu 26.04 (what ubuntu-latest currently
+    # resolves to), so setup-python fails before any test runs. Pin the 3.8
+    # lane to 24.04, the newest image with a 3.8 artifact in python-versions.
+    runs-on: ${{ matrix.python-version == '3.8' && 'ubuntu-24.04' || matrix.os }}
     strategy:
       fail-fast: false
       matrix:
