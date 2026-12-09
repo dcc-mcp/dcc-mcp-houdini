@@ -61,13 +61,45 @@ def _fake_hou(ui_available: bool = True):
     return SimpleNamespace(isUIAvailable=lambda: ui_available, ui=ui), ui
 
 
-def _wait_until(predicate, timeout: float = 1.0) -> None:
+def _wait_until(predicate, timeout: float = 10.0) -> None:
     deadline = time.monotonic() + timeout
     while time.monotonic() < deadline:
         if predicate():
             return
         time.sleep(0.005)
     raise AssertionError("condition was not met before timeout")
+
+
+def _wait_for_queue_size(dispatcher, expected_size: int, timeout: float = 10.0) -> None:
+    """Wait for a queued job using the dispatcher's hook instead of a 1s poll.
+
+    ``queue_size()`` polling with a short deadline is timing-sensitive when the
+    full suite is under load: a background submitter can be starved past the
+    deadline even though the job is eventually queued.  The core dispatcher
+    fires ``on_job_queued`` synchronously from the submitting thread right
+    after appending the job, so an event signal gives exact synchronization.
+
+    The hook is installed only for the duration of the wait and always
+    restored.  A fast path covers a submission that completed before the hook
+    was installed, closing the start-race window.
+    """
+    if dispatcher.queue_size() == expected_size:
+        return
+    original_hook = dispatcher.on_job_queued
+    queued = threading.Event()
+
+    def _on_job_queued(job) -> None:
+        original_hook(job)
+        queued.set()
+
+    dispatcher.on_job_queued = _on_job_queued
+    try:
+        if dispatcher.queue_size() == expected_size:
+            return
+        assert queued.wait(timeout=timeout), f"job was not queued within {timeout}s"
+        _wait_until(lambda: dispatcher.queue_size() == expected_size, timeout=timeout)
+    finally:
+        dispatcher.on_job_queued = original_hook
 
 
 def test_interactive_stack_uses_one_budgeted_core_ui_pump() -> None:
@@ -222,7 +254,7 @@ def test_ui_dispatcher_cancels_queued_work_and_survives_task_errors() -> None:
             target=lambda: cancelled.append(dispatcher.submit_callable("cancel-me", lambda: "never", affinity="main"))
         )
         cancel_thread.start()
-        _wait_until(lambda: dispatcher.queue_size() == 1)
+        _wait_for_queue_size(dispatcher, 1)
         assert dispatcher.cancel("cancel-me") is True
         cancel_thread.join(timeout=1)
 
@@ -233,7 +265,7 @@ def test_ui_dispatcher_cancels_queued_work_and_survives_task_errors() -> None:
             target=lambda: failed.append(dispatcher.submit_callable("fail", fail, affinity="main"))
         )
         fail_thread.start()
-        _wait_until(lambda: dispatcher.queue_size() == 2)
+        _wait_for_queue_size(dispatcher, 2)
         ui.callbacks[0]()
         fail_thread.join(timeout=1)
 
@@ -241,7 +273,7 @@ def test_ui_dispatcher_cancels_queued_work_and_survives_task_errors() -> None:
             target=lambda: recovered.append(dispatcher.submit_callable("recover", lambda: "ok", affinity="main"))
         )
         ok_thread.start()
-        _wait_until(lambda: dispatcher.queue_size() == 1)
+        _wait_for_queue_size(dispatcher, 1)
         ui.callbacks[0]()
         ok_thread.join(timeout=1)
         host.stop()
