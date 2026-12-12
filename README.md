@@ -1,13 +1,16 @@
-# dcc-mcp-houdini
+# DCC Buddy for Houdini
 
 <p align="center">
-  <img src="docs/assets/dcc-mcp-houdini.svg" alt="DCC-MCP · HOUDINI" width="600">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/dcc-buddy-houdini-dark.svg">
+    <img src="docs/assets/dcc-mcp-houdini.svg" alt="DCC Buddy for Houdini" width="600">
+  </picture>
 </p>
 
 <!-- dcc-mcp-agent-quickstart:start -->
 ## Use Houdini with AI agents
 
-Install the official DCC-MCP Agent Skill. Codex users can use the native plugin
+Install the official DCC Buddy Agent Skill. Codex users can use the native plugin
 marketplace:
 
 ```powershell
@@ -35,14 +38,14 @@ The list must include `dcc_type=houdini`. If it does not, follow the
 
 <!-- dcc-mcp-coverage-pointer:start -->
 <!-- Generated from dcc-mcp-catalog.yml by scripts/generate_adapter_pointer.py in dcc-mcp/dcc-mcp-core. Do not edit by hand. -->
-## Part of the DCC-MCP host matrix
+## Part of the DCC Buddy host matrix
 
-**dcc-mcp-houdini** — Core Houdini adapter for DCC-MCP — Houdini tools exposed through
+**dcc-mcp-houdini** — Core Houdini adapter for DCC Buddy — Houdini tools exposed through
 MCP.
 
-It is one of **49 host adapters** in the DCC-MCP catalog. Every adapter speaks the same
-MCP protocol and builds on the same core runtime contract; each one exposes the tools
-its own host needs on top of that.
+It is one of **49 host adapters** in the DCC Buddy catalog. Every adapter speaks the
+same MCP protocol and builds on the same core runtime contract; each one exposes the
+tools its own host needs on top of that.
 
 - [All host adapters and install metadata](https://dcc-mcp.github.io/ecosystem)
 - [Host matrix on the core README](https://github.com/dcc-mcp/dcc-mcp-core#readme)
@@ -140,7 +143,7 @@ viewport frustum cannot be mistaken for model ghosting.
 
 ![Real Houdini 22 Scene View, parameters, and KineFX/Groom node graph](docs/showcase/houdini-honeybee-gsplat-kinefx-groom-ui.png)
 
-The UI capture is from the real Houdini process. DCC-MCP set each audited frame
+The UI capture is from the real Houdini process. DCC Buddy set each audited frame
 and DCC-CUA captured the same exact Houdini PID/window through Windows Graphics
 Capture. Only the title bar was cropped to remove a local path; the Scene View,
 parameter editor, timeline, and node graph were not recreated. This remains
@@ -180,7 +183,7 @@ are treated as final presentation layers.
 
 ![Public-domain honeybee reference, procedural wireframe, and Karma motion test](docs/showcase/houdini-honeybee-workflow.gif)
 
-This archived validation uses an original DCC-MCP procedural insect prototype,
+This archived validation uses an original DCC Buddy procedural insect prototype,
 not the SideFX sample. It is **not a captured or trained Gaussian Splat**, and
 its ant-like silhouette is not the visual-quality target for the honeybee
 showcase. The opening reference photograph makes that anatomical gap explicit.
