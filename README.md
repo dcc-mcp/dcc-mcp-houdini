@@ -112,6 +112,18 @@ SideFX Houdini adapter for the DCC Model Context Protocol (MCP) ecosystem.
 It embeds a Streamable HTTP MCP server inside Houdini/hython and exposes
 skills-first Houdini automation tools to agents.
 
+## Houdini 22 KineFX Rig & Vellum Cloth GUI Showcase
+
+[![Voxy Houdini 22 KineFX & Vellum GUI Showcase](docs/showcase/voxy-houdini22-capability-demo-thumb.png)](docs/showcase/voxy-houdini22-capability-demo.mp4)
+
+[**▶ Watch Houdini 22 Live GUI Showcase MP4 (1280×720, 30 fps, 6 s)**](docs/showcase/voxy-houdini22-capability-demo.mp4)
+
+Recorded live inside **Houdini 22.0** and finished with [**StageCut**](https://github.com/dcc-mcp/stagecut) (`30 fps`, smooth zoom-to-center, linked live Picture-in-Picture insets, and balanced multi-line captions):
+
+- **Authoritative Cross-DCC Model**: Imports the shared Voxy Classic FBX from [`dcc-mcp/artwork`](https://github.com/dcc-mcp/artwork) (`studio/production/houdini/`), refined via 6-angle shaded & silhouette contour review.
+- **KineFX Biharmonic Rig & Facial Expressions**: `kinefx::jointcapturebiharmonic` with rigid single-joint limb weights (preserving spherical paws & 3D crown volume), visible NURBS-style control rings, and procedural blink/wave/mouth expressions.
+- **High-Precision Vellum Cloth Cape**: `5.2 mm` uniform `remesh::2.0` cloth with proxy body collider (`5` substeps, `100` constraint iterations), live Node Graph & Parameter Editor transitions (`kinefx_biharmonic_capture` → `vellum_cloth_cfg` → `vellum_cape_solver` → `OUT_FINAL_HERO`), and dual-view PiP showing parameter controls alongside live 3D simulation.
+
 ## Houdini 22 captured GSplat engineering validation
 
 ![Licensed multiview input for specimen UCSB-IZC00037044](docs/showcase/honeybee-ucsb-izc00037044-multiview.jpg)
