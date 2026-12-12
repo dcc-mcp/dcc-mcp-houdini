@@ -136,7 +136,13 @@ def test_assemble_houdini_package_without_network(monkeypatch: pytest.MonkeyPatc
     assert "wait_ready=False" in shelf_xml
     assert "Copy Instance ID" in shelf_xml
     assert "Server Info" in shelf_xml
-    assert "About DCC MCP" in shelf_xml
+    assert shelf.find("toolshelf").attrib["label"] == "DCC Buddy"
+    about = shelf.find("tool[@name='dcc_mcp_houdini_about']")
+    assert about.attrib["label"] == "About DCC Buddy"
+    icon_name = about.attrib["icon"]
+    with zipfile.ZipFile(str(zip_path)) as zf:
+        icon = zf.read("dcc_mcp_houdini/config/Icons/{}.svg".format(icon_name))
+    assert icon == (pkg.PACKAGE_ROOT / "docs/assets/dcc-buddy-houdini-icon-dark.svg").read_bytes()
     assert "PySide2" in shelf_xml
     assert "clipboard" in shelf_xml
     assert 'os.environ.get("DCC_MCP_REGISTRY_DIR")' in bootstrap

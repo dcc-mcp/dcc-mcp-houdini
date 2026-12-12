@@ -1,0 +1,31 @@
+{
+  "product": "DCC Buddy",
+  "host": "houdini",
+  "source": "dcc-mcp/artwork",
+  "revision": "93d5f7b55ddb6877c1e3857d3e64252e6b17d667",
+  "version": "0.2.0-rc.1",
+  "manifest": "studio/adapters/manifest.json",
+  "manifestSha256": "29e3a18cd433cdf2c53e8a2fc39cbd134d61b2cbda1989c59490e35a804f4e74",
+  "assets": [
+    {
+      "path": "docs/assets/dcc-mcp-houdini.svg",
+      "source": "studio/adapters/houdini/lockup-light.svg",
+      "sha256": "e8d018dd49ff52a1d485e76b82b60951781b2604a5aa09e36968d7fa6ae0a0db"
+    },
+    {
+      "path": "docs/assets/dcc-buddy-houdini-dark.svg",
+      "source": "studio/adapters/houdini/lockup-dark.svg",
+      "sha256": "1226351e6744d35c01a047092b6c29359dd6d2e167f197eb1c122aaa4be65c62"
+    },
+    {
+      "path": "docs/assets/dcc-buddy-houdini-icon.svg",
+      "source": "studio/adapters/houdini/icon-light.svg",
+      "sha256": "257c282b5dd0aa143a460ad05805ea6148f7fba05e080fe91320718b7b9e518f"
+    },
+    {
+      "path": "docs/assets/dcc-buddy-houdini-icon-dark.svg",
+      "source": "studio/adapters/houdini/icon-dark.svg",
+      "sha256": "3a1b07a3521c2f370252bbf6236efc1f60722d1a7f501cdc49fe36c8124670a8"
+    }
+  ]
+}

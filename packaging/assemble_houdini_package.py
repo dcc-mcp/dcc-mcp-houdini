@@ -859,14 +859,14 @@ except Exception as exc:
 def _shelf_file() -> str:
     return r"""<?xml version="1.0" encoding="UTF-8"?>
 <shelfDocument>
-  <toolshelf name="DCC-MCP" label="DCC-MCP">
+  <toolshelf name="DCC-MCP" label="DCC Buddy">
     <memberTool name="dcc_mcp_houdini_copy_id"/>
     <memberTool name="dcc_mcp_houdini_server_info"/>
     <memberTool name="dcc_mcp_houdini_about"/>
     <memberTool name="dcc_mcp_houdini_start"/>
     <memberTool name="dcc_mcp_houdini_stop"/>
   </toolshelf>
-  <tool name="dcc_mcp_houdini_copy_id" label="Copy Instance ID" icon="BUTTONS_info" helpText="Copy the DCC-MCP instance UUID to the clipboard.">
+  <tool name="dcc_mcp_houdini_copy_id" label="Copy Instance ID" icon="BUTTONS_info" helpText="Copy the DCC Buddy instance UUID to the clipboard.">
     <script scriptType="python"><![CDATA[
 try:
     import dcc_mcp_houdini
@@ -911,7 +911,7 @@ except Exception:
     print(message)
 ]]></script>
   </tool>
-  <tool name="dcc_mcp_houdini_server_info" label="Server Info" icon="BUTTONS_info" helpText="Show DCC-MCP Houdini server information.">
+  <tool name="dcc_mcp_houdini_server_info" label="Server Info" icon="BUTTONS_info" helpText="Show DCC Buddy for Houdini server information.">
     <script scriptType="python"><![CDATA[
 try:
     import dcc_mcp_houdini
@@ -945,7 +945,7 @@ if server is not None and getattr(server, "is_running", False):
         houdini_version = "unknown"
 
     lines = [
-        "DCC-MCP Houdini Server Info",
+        "DCC Buddy for Houdini Server Info",
         "  MCP URL:       {}".format(server.mcp_url),
         "  Instance UUID: {}".format(instance_id),
         "  Adapter:       dcc-mcp-houdini {}".format(adapter_version),
@@ -954,16 +954,16 @@ if server is not None and getattr(server, "is_running", False):
     ]
     info = "\n".join(lines)
 else:
-    info = "DCC-MCP Houdini server is not running."
+    info = "DCC Buddy for Houdini server is not running."
 
 try:
     import hou
-    hou.ui.displayMessage(info, title="DCC-MCP Houdini Server Info")
+    hou.ui.displayMessage(info, title="DCC Buddy for Houdini Server Info")
 except Exception:
     print(info)
 ]]></script>
   </tool>
-  <tool name="dcc_mcp_houdini_about" label="About DCC MCP" icon="BUTTONS_help" helpText="About DCC-MCP Houdini.">
+  <tool name="dcc_mcp_houdini_about" label="About DCC Buddy" icon="DCC_BUDDY_houdini" helpText="About DCC Buddy for Houdini.">
     <script scriptType="python"><![CDATA[
 try:
     from dcc_mcp_houdini import __version__ as adapter_version
@@ -977,7 +977,7 @@ except Exception:
     houdini_version = "unknown"
 
 about = (
-    "DCC-MCP Houdini v{}\n"
+    "DCC Buddy for Houdini v{}\n"
     "Houdini {}\n\n"
     "GitHub: https://github.com/dcc-mcp/dcc-mcp-houdini\n"
     "Docs:   https://github.com/dcc-mcp/dcc-mcp-houdini#readme"
@@ -985,20 +985,20 @@ about = (
 
 try:
     import hou
-    hou.ui.displayMessage(about, title="About DCC-MCP Houdini")
+    hou.ui.displayMessage(about, title="About DCC Buddy for Houdini")
 except Exception:
     print(about)
 ]]></script>
   </tool>
-  <tool name="dcc_mcp_houdini_start" label="Start MCP" icon="MISC_python" helpText="Start the DCC-MCP Houdini server.">
+  <tool name="dcc_mcp_houdini_start" label="Start MCP" icon="MISC_python" helpText="Start the DCC Buddy for Houdini server.">
     <script scriptType="python"><![CDATA[
 try:
     import dcc_mcp_houdini
 
     server = dcc_mcp_houdini.start_server(wait_ready=False)
-    message = "DCC-MCP Houdini server: {}".format(server.mcp_url)
+    message = "DCC Buddy for Houdini server: {}".format(server.mcp_url)
 except Exception as exc:
-    message = "DCC-MCP Houdini start failed: {}".format(exc)
+    message = "DCC Buddy for Houdini start failed: {}".format(exc)
 
 try:
     import hou
@@ -1008,15 +1008,15 @@ except Exception:
     print(message)
 ]]></script>
   </tool>
-  <tool name="dcc_mcp_houdini_stop" label="Stop MCP" icon="MISC_python" helpText="Stop the DCC-MCP Houdini server.">
+  <tool name="dcc_mcp_houdini_stop" label="Stop MCP" icon="MISC_python" helpText="Stop the DCC Buddy for Houdini server.">
     <script scriptType="python"><![CDATA[
 try:
     import dcc_mcp_houdini
 
     dcc_mcp_houdini.stop_server()
-    message = "DCC-MCP Houdini server stopped."
+    message = "DCC Buddy for Houdini server stopped."
 except Exception as exc:
-    message = "DCC-MCP Houdini stop failed: {}".format(exc)
+    message = "DCC Buddy for Houdini stop failed: {}".format(exc)
 
 try:
     import hou
@@ -1122,7 +1122,7 @@ folder and points it at this extracted package directory. On Houdini startup,
 pythonX.Ylibs/uiready.py handles GUI startup; scripts/123.py and scripts/456.py
 remain available for legacy startup and loaded scenes;
 both reuse the same bootstrap to extract bundled wheels and start the MCP server.
-The DCC-MCP shelf is loaded from toolbar/DCC-MCP.shelf.
+The DCC Buddy shelf is loaded from toolbar/DCC-MCP.shelf.
 
 Disable autostart by setting DCC_MCP_HOUDINI_AUTOSTART=0.
 Background render children set DCC_MCP_BACKGROUND_RENDER=1; startup hooks must
@@ -1291,6 +1291,12 @@ def assemble(platform: str, dist_dir: Path, output_dir: Path, core_version: Opti
             python_libs = root / "python3.{}libs".format(minor)
             python_libs.mkdir()
             (python_libs / "uiready.py").write_text(startup, encoding="utf-8")
+        icons_dir = root / "config" / "Icons"
+        icons_dir.mkdir(parents=True)
+        shutil.copy2(
+            str(PACKAGE_ROOT / "docs" / "assets" / "dcc-buddy-houdini-icon-dark.svg"),
+            str(icons_dir / "DCC_BUDDY_houdini.svg"),
+        )
         (toolbar_dir / "DCC-MCP.shelf").write_text(_shelf_file(), encoding="utf-8")
         (root / "install.ps1").write_text(_install_ps1(), encoding="utf-8")
         install_sh = root / "install.sh"

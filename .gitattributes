@@ -1,0 +1,5 @@
+# Keep the reviewed adapter SVG bytes stable across checkouts.
+/docs/assets/dcc-mcp-houdini.svg text eol=lf
+/docs/assets/dcc-buddy-houdini-dark.svg text eol=lf
+/docs/assets/dcc-buddy-houdini-icon.svg text eol=lf
+/docs/assets/dcc-buddy-houdini-icon-dark.svg text eol=lf

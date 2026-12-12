@@ -1,7 +1,12 @@
 # Install dcc-mcp-houdini
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/dcc-buddy-houdini-icon-dark.svg">
+  <img align="right" src="docs/assets/dcc-buddy-houdini-icon.svg" width="32" height="32" alt="">
+</picture>
+
 This is the adapter-owned runbook for installing, verifying, upgrading, and
-removing DCC-MCP from a versioned SideFX Houdini profile. The machine-readable
+removing DCC Buddy from a versioned SideFX Houdini profile. The machine-readable
 entry point is `dcc-mcp-houdini`.
 
 ## Requirements
