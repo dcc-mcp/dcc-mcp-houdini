@@ -319,29 +319,32 @@ def uv_attribute_names(geometry, max_names=8):
     return names[:max_names]
 
 
-def _uv_components(geometry, owner, name):
+def _uv_layout(geometry, owner, name):
     lookup = getattr(geometry, "find" + owner.title() + "Attrib", None)
     if callable(lookup):
         attribute = _guarded(lambda: lookup(name))
-        return _guarded(attribute.size) if attribute is not None else None
-    # Older hosts and bridges may expose only the attribute inventory.
-    inventory = getattr(geometry, owner + "Attribs", None)
-    if not callable(inventory):
-        return 2
-    for attribute in _guarded(inventory, ()):
-        if _guarded(attribute.name) == name:
-            return _guarded(attribute.size)
-    return None
+    else:
+        # Older hosts and bridges may expose only the attribute inventory.
+        inventory = getattr(geometry, owner + "Attribs", None)
+        if not callable(inventory):
+            return 2, None
+        attribute = next((item for item in _guarded(inventory, ()) if _guarded(item.name) == name), None)
+    if attribute is None:
+        return None, None
+    return _guarded(attribute.size), _guarded(lambda: attribute.numericDataType())
 
 
-def _uv_buffer(geometry, owner, name):
-    """Prefer HOM's contiguous Float32 data to a Python float per component."""
+def _uv_buffer(geometry, owner, name, storage):
+    """Avoid rounding Float64 coordinates across UDIM boundaries."""
     accessor = owner + "FloatAttribValues"
     packed = getattr(geometry, accessor + "AsString", None)
     if callable(packed):
-        raw = _guarded(lambda: packed(name))
+        double = storage is not None and _guarded(lambda: storage.name()) == "Float64"
+        raw = _guarded(lambda: packed(name, float_type=storage) if double else packed(name))
         if isinstance(raw, (bytes, bytearray, memoryview)):
-            return _guarded(lambda: memoryview(raw).cast("f"))
+            view = _guarded(lambda: memoryview(raw).cast("d" if double else "f"))
+            if view is not None:
+                return view
     method = getattr(geometry, accessor, None)
     if callable(method):
         values = _guarded(lambda: method(name))
@@ -353,10 +356,10 @@ def _uv_buffer(geometry, owner, name):
 def uv_values(geometry, name):
     """Return a bounded flat U,V sample without interpreting W as a new U."""
     for owner in ("vertex", "point"):
-        stride = _uv_components(geometry, owner, name)
+        stride, storage = _uv_layout(geometry, owner, name)
         if not isinstance(stride, int) or stride < 2:
             continue
-        values = _uv_buffer(geometry, owner, name)
+        values = _uv_buffer(geometry, owner, name, storage)
         if not values:
             continue
         if len(values) % stride:

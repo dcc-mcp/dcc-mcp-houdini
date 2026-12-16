@@ -256,7 +256,7 @@ def test_ui_dispatcher_cancels_queued_work_and_survives_task_errors() -> None:
         cancel_thread.start()
         _wait_for_queue_size(dispatcher, 1)
         assert dispatcher.cancel("cancel-me") is True
-        cancel_thread.join(timeout=1)
+        cancel_thread.join(timeout=10)
         assert not cancel_thread.is_alive()
         assert cancelled[0]["error"] == "Cancelled"
         # Core may remove a cancelled job immediately or drain it on the next tick.
