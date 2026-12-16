@@ -32,7 +32,7 @@ def _attribute(name, size):
 def _uv_geometry(sets=("uv",), values=None):
     class Geometry(SimpleNamespace):
         def vertexAttribs(self):
-            return [_attribute(name, 3) for name in sets]
+            return [_attribute(name, 2) for name in sets]
 
         def pointAttribs(self):
             return [_attribute("P", 3)]
