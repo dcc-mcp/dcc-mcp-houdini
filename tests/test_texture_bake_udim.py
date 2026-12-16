@@ -41,7 +41,7 @@ def _uv_geometry(values, prims=(object(),)):
             return [_attribute("P", 3)]
 
         def vertexAttribs(self):
-            return [_attribute("uv", 3)]
+            return [_attribute("uv", 2)]
 
         def vertexFloatAttribValues(self, name):
             return list(values) if name == "uv" else []
@@ -459,10 +459,10 @@ def test_uv_attribute_names_prefers_vertex_over_point():
 
     class Geometry(SimpleNamespace):
         def pointAttribs(self):
-            return [_attribute("uv", 3)]
+            return [_attribute("uv", 2)]
 
         def vertexAttribs(self):
-            return [_attribute("uv", 3)]
+            return [_attribute("uv", 2)]
 
         def vertexFloatAttribValues(self, name):
             return [0.2, 0.3, 1.4, 0.5] if name == "uv" else []

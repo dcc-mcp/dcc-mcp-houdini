@@ -257,6 +257,10 @@ def test_ui_dispatcher_cancels_queued_work_and_survives_task_errors() -> None:
         _wait_for_queue_size(dispatcher, 1)
         assert dispatcher.cancel("cancel-me") is True
         cancel_thread.join(timeout=1)
+        assert not cancel_thread.is_alive()
+        assert cancelled[0]["error"] == "Cancelled"
+        # Core may remove a cancelled job immediately or drain it on the next tick.
+        pending_after_cancel = dispatcher.queue_size()
 
         def fail() -> None:
             raise ValueError("task failed")
@@ -265,7 +269,7 @@ def test_ui_dispatcher_cancels_queued_work_and_survives_task_errors() -> None:
             target=lambda: failed.append(dispatcher.submit_callable("fail", fail, affinity="main"))
         )
         fail_thread.start()
-        _wait_for_queue_size(dispatcher, 2)
+        _wait_for_queue_size(dispatcher, pending_after_cancel + 1)
         ui.callbacks[0]()
         fail_thread.join(timeout=1)
 
@@ -278,7 +282,7 @@ def test_ui_dispatcher_cancels_queued_work_and_survives_task_errors() -> None:
         ok_thread.join(timeout=1)
         host.stop()
 
-    assert cancelled[0]["error"] == "Cancelled"
+    assert dispatcher.queue_size() == 0
     assert failed[0]["error"] == "task failed"
     assert recovered[0]["output"] == "ok"
 

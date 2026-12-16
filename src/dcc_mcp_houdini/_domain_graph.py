@@ -319,21 +319,52 @@ def uv_attribute_names(geometry, max_names=8):
     return names[:max_names]
 
 
-def uv_values(geometry, name):
-    """Float values of a UV attribute, or ``None`` when they cannot be read.
+def _uv_components(geometry, owner, name):
+    lookup = getattr(geometry, "find" + owner.title() + "Attrib", None)
+    if callable(lookup):
+        attribute = _guarded(lambda: lookup(name))
+        return _guarded(attribute.size) if attribute is not None else None
+    # Older hosts and bridges may expose only the attribute inventory.
+    inventory = getattr(geometry, owner + "Attribs", None)
+    if not callable(inventory):
+        return 2
+    for attribute in _guarded(inventory, ()):
+        if _guarded(attribute.name) == name:
+            return _guarded(attribute.size)
+    return None
 
-    Vertex accessors come first for the same reason as ``uv_attribute_names``.
-    """
-    for accessor in ("vertexFloatAttribValues", "pointFloatAttribValues"):
-        method = getattr(geometry, accessor, None)
-        if not callable(method):
-            continue
-        try:
-            values = method(name)
-        except Exception:
-            continue
-        if isinstance(values, (list, tuple)) and values:
+
+def _uv_buffer(geometry, owner, name):
+    """Prefer HOM's contiguous Float32 data to a Python float per component."""
+    accessor = owner + "FloatAttribValues"
+    packed = getattr(geometry, accessor + "AsString", None)
+    if callable(packed):
+        raw = _guarded(lambda: packed(name))
+        if isinstance(raw, (bytes, bytearray, memoryview)):
+            return _guarded(lambda: memoryview(raw).cast("f"))
+    method = getattr(geometry, accessor, None)
+    if callable(method):
+        values = _guarded(lambda: method(name))
+        if isinstance(values, (list, tuple)):
             return values
+    return None
+
+
+def uv_values(geometry, name):
+    """Return a bounded flat U,V sample without interpreting W as a new U."""
+    for owner in ("vertex", "point"):
+        stride = _uv_components(geometry, owner, name)
+        if not isinstance(stride, int) or stride < 2:
+            continue
+        values = _uv_buffer(geometry, owner, name)
+        if not values:
+            continue
+        if len(values) % stride:
+            return None
+        stop = min(len(values), MAX_UV_SAMPLES * stride)
+        if stride == 2:
+            return values[:stop]
+        return [values[i + axis] for i in range(0, stop, stride) for axis in (0, 1)]
     return None
 
 
@@ -344,7 +375,7 @@ def udim_tiles(values):
     for index in range(0, limit, 2):
         try:
             tile = 1001 + int(math.floor(float(values[index]))) + 10 * int(math.floor(float(values[index + 1])))
-        except (TypeError, ValueError):
+        except (TypeError, ValueError, OverflowError):
             continue
         tiles.add(tile)
     return sorted(tiles)
