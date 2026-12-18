@@ -28,7 +28,10 @@ classifiers = [
 ]
 
 dependencies = [
-    # 0.22.2 registers hosts in the shared ~/.dcc-mcp/registry-live that Core 0.22 gateways read.
+    # 0.22.2 is the organization baseline; its cp37 wheels keep the Houdini
+    # Python 3.7 tier supported, and it registers hosts in the shared
+    # ~/.dcc-mcp/registry-live that Core 0.22 gateways read. Under 0.x semantics
+    # every minor bump may break an adapter, so the requirement stays in one line.
     "dcc-mcp-core>=0.22.2,<0.23.0",
 ]
 

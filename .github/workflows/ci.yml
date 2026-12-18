@@ -76,6 +76,10 @@ jobs:
             --baseline .vfx-baseline/baseline.json \
             --pyproject pyproject.toml
 
+  # `ubuntu-latest` now resolves to Ubuntu 26.04, which has no CPython 3.8 in
+  # actions/setup-python. Keep the 3.8 lane on the pinned 24.04 image instead of
+  # dropping it; the Python 3.7 tier stays covered by the dedicated syntax and
+  # wheel gates below.
   test:
     name: Test Python ${{ matrix.python-version }} on ${{ matrix.python-version == '3.8' && 'ubuntu-24.04' || matrix.os }}
     # CPython 3.8 has no build for Ubuntu 26.04 (what ubuntu-latest currently
@@ -88,6 +92,8 @@ jobs:
         os: [ubuntu-latest, windows-latest, macos-latest]
         python-version: ["3.8", "3.10", "3.11", "3.12", "3.13"]
         exclude:
+          - os: ubuntu-latest
+            python-version: "3.8"
           - os: windows-latest
             python-version: "3.8"
           - os: macos-latest
@@ -96,6 +102,9 @@ jobs:
             python-version: "3.10"
           - os: macos-latest
             python-version: "3.10"
+        include:
+          - os: ubuntu-24.04
+            python-version: "3.8"
 
     steps:
       - uses: actions/checkout@v6
@@ -114,8 +123,8 @@ jobs:
         run: python -m pytest tests/test_install_lifecycle.py
 
   # Every other job pins Core to DCC_MCP_CORE_FLOOR, which keeps the matrix reproducible but
-  # also holds it at 0.22.2 -- a Core minor that breaks the Install SOP contract (0.20.34
-  # bumped the schema artifact revision) is invisible until someone bumps the pin. This job
+  # also holds it at the declared floor -- a Core minor that breaks the Install SOP contract
+  # (0.20.34 bumped the schema artifact revision) is invisible until someone bumps the pin. This job
   # deliberately runs against the newest published Core, including versions the pin excludes.
   core-latest:
     name: core-latest compatibility
