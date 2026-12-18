@@ -7,6 +7,8 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
 
+import pytest
+from dcc_mcp_core.verification.scene_spec import validate_scene_vs_spec
 from skill_loader import skill_script_import_context
 
 _ROOT = Path(__file__).parents[1] / "src" / "dcc_mcp_houdini" / "skills"
@@ -27,7 +29,11 @@ _MODULE_IDS = itertools.count(1)
 
 
 def _node(geometry):
-    parent = SimpleNamespace(path=lambda: "/obj/geo1", worldTransform=lambda: None)
+    parent = SimpleNamespace(
+        path=lambda: "/obj/geo1",
+        worldTransform=lambda: None,
+        parm=lambda _: SimpleNamespace(evalAsString=lambda: ""),
+    )
     return SimpleNamespace(
         path=lambda: "/obj/geo1/OUT",
         name=lambda: "OUT",
@@ -69,7 +75,7 @@ def test_export_model_state_reports_geometry_and_explicit_unavailable_checks():
     assert state["meshes"][0]["material"] == "/mat/toy"
     assert state["meshes"][0]["bounds"] == {"min": [0.0, 1.0, 2.0], "max": [3.0, 4.0, 5.0]}
     assert state["unavailable"] == ["euler", "non_manifold"]
-    assert state["partial"] is True
+    assert state["partial"] is False
 
 
 def test_export_model_state_uses_manifold_and_euler_evidence_when_available():
@@ -79,7 +85,11 @@ def test_export_model_state_uses_manifold_and_euler_evidence_when_available():
         extractTranslates=lambda: (1, 2, 3),
         extractRotates=lambda: (0.1, 0.2, 0.3),
     )
-    parent = SimpleNamespace(path=lambda: "/obj/geo1", worldTransform=lambda: matrix)
+    parent = SimpleNamespace(
+        path=lambda: "/obj/geo1",
+        worldTransform=lambda: matrix,
+        parm=lambda _: SimpleNamespace(evalAsString=lambda: ""),
+    )
     geometry = SimpleNamespace(
         pointCount=lambda: 4,
         primCount=lambda: 2,
@@ -156,13 +166,26 @@ def test_export_model_state_discloses_multiple_material_bindings():
     assert state["meshes"][0]["material"] is None
     assert state["meshes"][0]["material_bindings"] == ["/mat/1", "/mat/2"]
     assert "materials" in state["unavailable"]
+    assert state["partial"] is False
+    checks = {check["check"]: check["status"] for check in validate_scene_vs_spec(state, {}).checks}
+    assert checks["materials"] == "unknown"
+    assert checks["uv_coverage"] == "fail"
 
 
 def test_export_model_state_finds_enclosing_obj_for_nested_sops():
     module = _load_script()
     matrix = SimpleNamespace(extractTranslates=lambda: (1, 2, 3), extractRotates=lambda: (0.1, 0.2, 0.3))
-    obj = SimpleNamespace(type=lambda: "obj", path=lambda: "/obj/geo1", worldTransform=lambda: matrix)
-    subnet = SimpleNamespace(type=lambda: "sop", path=lambda: "/obj/geo1/subnet1", creator=lambda: obj)
+    obj = SimpleNamespace(
+        type=lambda: SimpleNamespace(category=lambda: SimpleNamespace(name=lambda: "Object")),
+        path=lambda: "/obj/geo1",
+        worldTransform=lambda: matrix,
+        parm=lambda _: SimpleNamespace(evalAsString=lambda: "/mat/object"),
+    )
+    subnet = SimpleNamespace(
+        type=lambda: SimpleNamespace(category=lambda: SimpleNamespace(name=lambda: "Sop")),
+        path=lambda: "/obj/geo1/subnet1",
+        parent=lambda: obj,
+    )
     node = SimpleNamespace(
         path=lambda: "/obj/geo1/subnet1/OUT",
         name=lambda: "OUT",
@@ -187,6 +210,107 @@ def test_export_model_state_finds_enclosing_obj_for_nested_sops():
     state = result["context"]["state"]
     assert state["objects"][0]["transform"]["object_path"] == "/obj/geo1"
     assert state["objects"][0]["euler"] == [0.1, 0.2, 0.3]
+    assert state["objects"][0]["transform"]["location"] == [1.0, 2.0, 3.0]
+    assert state["meshes"][0]["material"] == "/mat/object"
+    assert "materials" not in state["unavailable"]
+
+
+def _plain_geometry():
+    return SimpleNamespace(
+        pointCount=lambda: 4,
+        primCount=lambda: 2,
+        vertexCount=lambda: 8,
+        boundingBox=lambda: None,
+        vertexAttribs=list,
+        pointAttribs=list,
+        primAttribs=list,
+        globalAttribs=list,
+        findPrimAttrib=lambda _: None,
+    )
+
+
+def test_unavailable_checks_do_not_hide_missing_uvs_materials_or_parts():
+    module = _load_script()
+    state = module._build_state(_node(_plain_geometry()), _plain_geometry())
+
+    verdict = validate_scene_vs_spec(state, {"required_parts": ["missing"]})
+
+    assert state["partial"] is False
+    assert verdict.status == "fail"
+    assert {failure.check for failure in verdict.failures} == {"parts", "materials", "uv_coverage"}
+    checks = {check["check"]: check["status"] for check in verdict.checks}
+    assert checks["hierarchy"] == "pass"
+    assert checks["euler"] == checks["non_manifold"] == "unknown"
+
+
+@pytest.mark.parametrize("binding", ["/mat/object", ""])
+def test_object_material_binding_is_observed_even_without_bounds(binding):
+    module = _load_script()
+    geometry = _plain_geometry()
+    node = _node(geometry)
+    node.parent().parm = lambda _: SimpleNamespace(evalAsString=lambda: binding)
+
+    state = module._build_state(node, geometry)
+    verdict = validate_scene_vs_spec(state, {})
+
+    assert state["partial"] is False
+    assert state["meshes"][0]["material"] == (binding or None)
+    assert "materials" not in state["unavailable"]
+    checks = {check["check"]: check["status"] for check in verdict.checks}
+    assert checks["materials"] == ("pass" if binding else "fail")
+
+
+@pytest.mark.parametrize("failure", ["missing_parameter", "read_error", "missing_object"])
+def test_unreadable_object_material_only_disables_material_check(failure):
+    module = _load_script()
+    geometry = _plain_geometry()
+    node = _node(geometry)
+    if failure == "missing_object":
+        node.parent = lambda: None
+    elif failure == "missing_parameter":
+        node.parent().parm = lambda _: None
+    else:
+
+        def read_error():
+            raise RuntimeError("Parameter read failed")
+
+        node.parent().parm = lambda _: SimpleNamespace(evalAsString=read_error)
+
+    state = module._build_state(node, geometry)
+    verdict = validate_scene_vs_spec(state, {})
+
+    assert state["partial"] is False
+    assert "materials" in state["unavailable"]
+    checks = {check["check"]: check["status"] for check in verdict.checks}
+    assert checks["materials"] == "unknown"
+    assert checks["uv_coverage"] == "fail"
+
+
+def test_object_parent_search_is_bounded_for_invalid_parent_chain():
+    module = _load_script()
+    subnet = SimpleNamespace()
+    subnet.parent = lambda: subnet
+    assert module._object_parent(SimpleNamespace(parent=lambda: subnet)) is None
+
+
+@pytest.mark.parametrize("primitive_count", [2, 65])
+def test_primitive_material_precedes_object_material_and_discloses_truncation(primitive_count):
+    module = _load_script()
+    geometry = _plain_geometry()
+    attribute = SimpleNamespace(name=lambda: "shop_materialpath")
+    geometry.findPrimAttrib = lambda _: attribute
+    geometry.primCount = lambda: primitive_count
+    geometry.prim = lambda _: SimpleNamespace(attribValue=lambda _: "/mat/primitive")
+    node = _node(geometry)
+    node.parent().parm = lambda _: SimpleNamespace(evalAsString=lambda: "/mat/object")
+
+    state = module._build_state(node, geometry)
+    checks = {check["check"]: check["status"] for check in validate_scene_vs_spec(state, {}).checks}
+
+    assert state["meshes"][0]["material"] == "/mat/primitive"
+    assert state["partial"] is False
+    assert checks["materials"] == ("unknown" if primitive_count > 64 else "pass")
+    assert checks["uv_coverage"] == "fail"
 
 
 def test_export_model_state_rejects_missing_node_before_geometry_access():

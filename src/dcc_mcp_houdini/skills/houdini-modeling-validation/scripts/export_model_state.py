@@ -81,14 +81,19 @@ def _uv_sets(geometry: Any) -> int:
     return len(names)
 
 
-def _material_bindings(geometry: Any) -> tuple[Optional[str], Optional[list[str]], bool]:
+def _material_bindings(geometry: Any, obj: Any) -> tuple[Optional[str], Optional[list[str]], bool]:
     attribute = None
     for candidate in ("shop_materialpath", "sop_materialpath", "material"):
         attribute = _call_with_args(geometry, "findPrimAttrib", candidate)
         if attribute is not None:
             break
     if attribute is None:
-        return None, None, False
+        try:
+            parameter = obj.parm("shop_materialpath")
+            value = parameter.evalAsString()
+        except Exception:  # noqa: BLE001
+            return None, None, True
+        return value or None, None, False
 
     primitive_count = _count(geometry, "primCount")
     if primitive_count is None:
@@ -112,17 +117,15 @@ def _is_manifold(geometry: Any) -> Optional[bool]:
     return bool(value)
 
 
-def _transform(node: Any) -> tuple[dict[str, Any], Optional[list[float]]]:
+def _object_parent(node: Any) -> Any:
     parent = _call(node, "parent")
-    if parent is not None and _call(parent, "worldTransform") is not None:
-        return _transform_from_parent(parent)
     for _ in range(_MAX_OBJECT_ANCESTORS):
-        if parent is None or _call(parent, "type") == "obj":
-            break
-        parent = _call_with_args(parent, "creator")
-    else:
-        return {}, None
-    return _transform_from_parent(parent)
+        if parent is None:
+            return None
+        if callable(getattr(parent, "worldTransform", None)):
+            return parent
+        parent = _call(parent, "parent")
+    return None
 
 
 def _transform_from_parent(parent: Any) -> tuple[dict[str, Any], Optional[list[float]]]:
@@ -146,7 +149,6 @@ def _transform_from_parent(parent: Any) -> tuple[dict[str, Any], Optional[list[f
 
 def _build_state(node: Any, geometry: Any) -> dict[str, Any]:
     unavailable = set()
-    partial = False
     node_path = str(node.path())
     node_name = str(node.name())
     counts = {
@@ -154,12 +156,10 @@ def _build_state(node: Any, geometry: Any) -> dict[str, Any]:
         "primitive_count": _count(geometry, "primCount"),
         "vertex_count": _count(geometry, "vertexCount"),
     }
-    if any(value is None for value in counts.values()):
-        partial = True
-    material, material_bindings, material_unavailable = _material_bindings(geometry)
+    obj = _object_parent(node)
+    material, material_bindings, material_unavailable = _material_bindings(geometry, obj)
     if material_unavailable:
         unavailable.add("materials")
-        partial = True
 
     mesh = {
         "name": node_name,
@@ -173,32 +173,28 @@ def _build_state(node: Any, geometry: Any) -> dict[str, Any]:
         mesh["material_bindings"] = material_bindings
         if len(material_bindings) > 1:
             unavailable.add("materials")
-            partial = True
     bounds = _bounds(geometry)
     if bounds is not None:
         mesh["bounds"] = bounds
-    else:
-        partial = True
 
     manifold = _is_manifold(geometry)
     if manifold is None:
         unavailable.add("non_manifold")
-        partial = True
     else:
         mesh["is_non_manifold"] = not manifold
 
-    transform, euler = _transform(node)
+    transform, euler = _transform_from_parent(obj)
     object_state = {"name": node_name, "transform": transform}
     if euler is None:
         unavailable.add("euler")
-        partial = True
     else:
         object_state["euler"] = euler
 
     return {
         "schema_name": SCHEMA_NAME,
         "schema_version": SCHEMA_VERSION,
-        "partial": partial,
+        # This export covers one SOP in full; individual gaps belong in unavailable.
+        "partial": False,
         "unavailable": sorted(unavailable),
         "parts": [node_name],
         "hierarchy": [node_path],
