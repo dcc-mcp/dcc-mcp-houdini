@@ -8,6 +8,7 @@
 </p>
 
 <!-- dcc-mcp-agent-quickstart:start -->
+
 ## Use Houdini with AI agents
 
 Install the official DCC Buddy Agent Skill. Codex users can use the native plugin
@@ -38,6 +39,19 @@ The list must include `dcc_type=houdini`. If it does not, follow the
 
 <!-- dcc-mcp-coverage-pointer:start -->
 <!-- Generated from dcc-mcp-catalog.yml by scripts/generate_adapter_pointer.py in dcc-mcp/dcc-mcp-core. Do not edit by hand. -->
+
+## Features
+
+- Embedded MCP Streamable HTTP server inside Houdini (OS-assigned instance port)
+- Auto-gateway with first-wins election (gateway port 9765)
+- Progressive skill loading (discover → load → unload)
+- Houdini Python (`hython`) and interactive UI-thread dispatch
+- Python 3.7+ package metadata for older Houdini runtimes
+- Bundled skills for scripting, scene inspection, node authoring, HDA execution, and automation
+- Wheel, sdist, and Houdini quickinstall ZIP release assets
+- Prometheus metrics endpoint (`/metrics`), job persistence, and workflow engine support
+- Optional licensed Houdini Docker E2E workflow
+
 ## Part of the DCC Buddy host matrix
 
 **dcc-mcp-houdini** — Core Houdini adapter for DCC Buddy — Houdini tools exposed through
@@ -55,6 +69,127 @@ This block is generated from the catalog entry in
 [`dcc-mcp-catalog.yml`](https://github.com/dcc-mcp/dcc-mcp-core/blob/main/dcc-mcp-catalog.yml).
 Re-run the generator after changing the catalog.
 <!-- dcc-mcp-coverage-pointer:end -->
+
+## Showcase
+
+### Houdini 22 KineFX Rig & Vellum Cloth GUI Showcase
+
+[![Voxy Houdini 22 KineFX & Vellum GUI Showcase](docs/showcase/voxy-houdini22-capability-demo-thumb.png)](docs/showcase/voxy-houdini22-capability-demo.mp4)
+
+[**▶ Watch Houdini 22 Live GUI Showcase MP4 (1280×720, 30 fps, 6 s)**](docs/showcase/voxy-houdini22-capability-demo.mp4)
+
+Recorded live inside **Houdini 22.0** and finished with [**StageCut**](https://github.com/dcc-mcp/stagecut) (`30 fps`, smooth zoom-to-center, linked live Picture-in-Picture insets, and balanced multi-line captions):
+
+- **Authoritative Cross-DCC Model**: Imports the shared Voxy Classic FBX from [`dcc-mcp/artwork`](https://github.com/dcc-mcp/artwork) (`studio/production/houdini/`), refined via 6-angle shaded & silhouette contour review.
+- **KineFX Biharmonic Rig & Facial Expressions**: `kinefx::jointcapturebiharmonic` with rigid single-joint limb weights (preserving spherical paws & 3D crown volume), visible NURBS-style control rings, and procedural blink/wave/mouth expressions.
+- **High-Precision Vellum Cloth Cape**: `5.2 mm` uniform `remesh::2.0` cloth with proxy body collider (`5` substeps, `100` constraint iterations), live Node Graph & Parameter Editor transitions (`kinefx_biharmonic_capture` → `vellum_cloth_cfg` → `vellum_cape_solver` → `OUT_FINAL_HERO`), and dual-view PiP showing parameter controls alongside live 3D simulation.
+
+
+### Houdini 22 captured GSplat engineering validation
+
+![Licensed multiview input for specimen UCSB-IZC00037044](docs/showcase/honeybee-ucsb-izc00037044-multiview.jpg)
+
+This validation starts from the University of California, Santa Barbara
+specimen `UCSB-IZC00037044`, published under CC BY 4.0 in
+[Honey Bee Heat Budget Images and Models](https://doi.org/10.5281/zenodo.17823483).
+It is our own reconstruction and Houdini scene, not the SideFX sample. The
+source is a pinned specimen photographed from multiple views; it is not a live
+bee performance capture.
+
+The COLMAP/Nerfstudio reconstruction contains 70,269 retained Gaussians after
+deterministic pin-region removal. Its held-out preview metrics pass the recorded
+engineering thresholds: PSNR 21.91, SSIM 0.849, and LPIPS 0.145. The complete
+machine-readable provenance, hashes, coordinate contract, thresholds, and
+limitations are in
+[`honeybee-gsplat-validation.json`](docs/showcase/honeybee-gsplat-validation.json).
+
+![Captured GSplat animated with KineFX and Houdini Groom in an outdoor HDR environment](docs/showcase/houdini-honeybee-gsplat-kinefx-groom.gif)
+
+The Houdini 22 scene exercises GSplat-aware KineFX deformation, articulated
+wing/body/leg controls, a deformation-synchronized short-fur Groom, and a fixed
+camera flipbook under a neutral outdoor HDR environment. The five-frame contact
+sheet verifies that one splat instance remains in frame through the 96-frame
+takeoff/flight/landing cycle; the legacy camera object was hidden so its
+viewport frustum cannot be mistaken for model ghosting.
+
+![Takeoff, flight, and landing contact sheet for the captured GSplat](docs/showcase/houdini-honeybee-gsplat-kinefx-groom-contact.png)
+
+![Real Houdini 22 Scene View, parameters, and KineFX/Groom node graph](docs/showcase/houdini-honeybee-gsplat-kinefx-groom-ui.png)
+
+The UI capture is from the real Houdini process. DCC Buddy set each audited frame
+and DCC-CUA captured the same exact Houdini PID/window through Windows Graphics
+Capture. Only the title bar was cropped to remove a local path; the Scene View,
+parameter editor, timeline, and node graph were not recreated. This remains
+engineering evidence rather than final beauty approval: pin removal cannot
+synthesize occluded anatomy, residual
+capture-support Gaussians remain visible, and the pinned specimen cannot supply
+biological flight or foot-contact motion. A final living-bee showcase still
+requires a cleaner licensed capture and dedicated contact/occlusion review.
+
+Source attribution and the separation between captured evidence and authored
+animation are documented in
+[`docs/showcase/honeybee-reference-license.md`](docs/showcase/honeybee-reference-license.md).
+
+#### Photogrammetry high-poly quality gate
+
+![Licensed multiview input and real Houdini 22 high-poly proxy validation](docs/showcase/houdini-honeybee-highpoly-validation.webp)
+
+Increasing polygon count alone does not correct the captured specimen. A
+second licensed UCSB scan, `UCSB-IZC00038675`, contains 1,606,745 source faces.
+Keeping its largest connected component retains 1,281,475 faces; a
+UV-preserving 249,999-face proxy carries the source texture into a real
+Houdini 22 viewport for bounded interactive review.
+
+This audit intentionally fails final-asset acceptance. The pin intersects the
+body, the fixture base remains connected, and occluded legs, claws, antennae,
+and wing regions are incomplete. Those errors cannot be repaired by subdivision,
+decimation, Groom density, relighting, or denoising. The machine-readable
+counts, hashes, and acceptance result are in
+[`honeybee-highpoly-validation.json`](docs/showcase/honeybee-highpoly-validation.json).
+
+The next visual-quality stage must therefore use a clean licensed living-bee
+multiview capture (or another source with complete anatomy), retrain the GSplat,
+and pass source-view plus novel-view silhouette checks before KineFX and Groom
+are treated as final presentation layers.
+
+#### Archived procedural rig validation (pre-GSplat)
+
+![Public-domain honeybee reference, procedural wireframe, and Karma motion test](docs/showcase/houdini-honeybee-workflow.gif)
+
+This archived validation uses an original DCC Buddy procedural insect prototype,
+not the SideFX sample. It is **not a captured or trained Gaussian Splat**, and
+its ant-like silhouette is not the visual-quality target for the honeybee
+showcase. The opening reference photograph makes that anatomical gap explicit.
+
+The Houdini 22 scene remains useful as technical evidence for MaterialX/Solaris
+LookDev, KineFX-driven motion, wing beats, head and antenna controls, articulated
+legs, and phase-delayed body motion. Karma uses one CC0 Poly Haven Residential
+Garden HDRI, ACES display conversion, neutral calibration spheres, and no
+duplicate sun or stylized green rim light.
+
+[Watch the 1280×720, 24 fps MP4](docs/showcase/houdini-honeybee-procedural-flight-v13.mp4)
+
+![Takeoff, flight, approach, and grounded contact review](docs/showcase/houdini-honeybee-flight-contact-sheet.png)
+
+The 96 rendered frames contain one animated insect: body motion blur is
+disabled, so takeoff silhouettes do not become a second model. The procedural
+leg controls were checked against a -0.003 floor tolerance. This numerical
+check does not replace collision/contact solving and the result is not accepted
+as final honeybee anatomy or grounded motion.
+
+![Procedural honeybee topology and shared LookDev calibration references](docs/showcase/houdini-honeybee-wireframe.png)
+
+The older calibration turntable remains useful for inspecting the prototype's
+materials and topology, but should not be read as scan evidence or final art:
+
+![Houdini 22 procedural honeybee LookDev turntable](docs/showcase/houdini-honeybee-lookdev-turntable.gif)
+
+Reference provenance, license terms, technical evidence, and known limitations
+are recorded in
+[`docs/showcase/honeybee-reference-license.md`](docs/showcase/honeybee-reference-license.md).
+The archived procedural model remains useful for topology and control-rig
+comparison, but it is superseded as GSplat provenance evidence by the captured
+specimen validation above.
 
 ## Agent workflow
 
@@ -117,136 +252,6 @@ the `review_skill_improvement` prompt from `dcc-mcp-skills-creator`.
 SideFX Houdini adapter for the DCC Model Context Protocol (MCP) ecosystem.
 It embeds a Streamable HTTP MCP server inside Houdini/hython and exposes
 skills-first Houdini automation tools to agents.
-
-## Houdini 22 KineFX Rig & Vellum Cloth GUI Showcase
-
-[![Voxy Houdini 22 KineFX & Vellum GUI Showcase](docs/showcase/voxy-houdini22-capability-demo-thumb.png)](docs/showcase/voxy-houdini22-capability-demo.mp4)
-
-[**▶ Watch Houdini 22 Live GUI Showcase MP4 (1280×720, 30 fps, 6 s)**](docs/showcase/voxy-houdini22-capability-demo.mp4)
-
-Recorded live inside **Houdini 22.0** and finished with [**StageCut**](https://github.com/dcc-mcp/stagecut) (`30 fps`, smooth zoom-to-center, linked live Picture-in-Picture insets, and balanced multi-line captions):
-
-- **Authoritative Cross-DCC Model**: Imports the shared Voxy Classic FBX from [`dcc-mcp/artwork`](https://github.com/dcc-mcp/artwork) (`studio/production/houdini/`), refined via 6-angle shaded & silhouette contour review.
-- **KineFX Biharmonic Rig & Facial Expressions**: `kinefx::jointcapturebiharmonic` with rigid single-joint limb weights (preserving spherical paws & 3D crown volume), visible NURBS-style control rings, and procedural blink/wave/mouth expressions.
-- **High-Precision Vellum Cloth Cape**: `5.2 mm` uniform `remesh::2.0` cloth with proxy body collider (`5` substeps, `100` constraint iterations), live Node Graph & Parameter Editor transitions (`kinefx_biharmonic_capture` → `vellum_cloth_cfg` → `vellum_cape_solver` → `OUT_FINAL_HERO`), and dual-view PiP showing parameter controls alongside live 3D simulation.
-
-## Houdini 22 captured GSplat engineering validation
-
-![Licensed multiview input for specimen UCSB-IZC00037044](docs/showcase/honeybee-ucsb-izc00037044-multiview.jpg)
-
-This validation starts from the University of California, Santa Barbara
-specimen `UCSB-IZC00037044`, published under CC BY 4.0 in
-[Honey Bee Heat Budget Images and Models](https://doi.org/10.5281/zenodo.17823483).
-It is our own reconstruction and Houdini scene, not the SideFX sample. The
-source is a pinned specimen photographed from multiple views; it is not a live
-bee performance capture.
-
-The COLMAP/Nerfstudio reconstruction contains 70,269 retained Gaussians after
-deterministic pin-region removal. Its held-out preview metrics pass the recorded
-engineering thresholds: PSNR 21.91, SSIM 0.849, and LPIPS 0.145. The complete
-machine-readable provenance, hashes, coordinate contract, thresholds, and
-limitations are in
-[`honeybee-gsplat-validation.json`](docs/showcase/honeybee-gsplat-validation.json).
-
-![Captured GSplat animated with KineFX and Houdini Groom in an outdoor HDR environment](docs/showcase/houdini-honeybee-gsplat-kinefx-groom.gif)
-
-The Houdini 22 scene exercises GSplat-aware KineFX deformation, articulated
-wing/body/leg controls, a deformation-synchronized short-fur Groom, and a fixed
-camera flipbook under a neutral outdoor HDR environment. The five-frame contact
-sheet verifies that one splat instance remains in frame through the 96-frame
-takeoff/flight/landing cycle; the legacy camera object was hidden so its
-viewport frustum cannot be mistaken for model ghosting.
-
-![Takeoff, flight, and landing contact sheet for the captured GSplat](docs/showcase/houdini-honeybee-gsplat-kinefx-groom-contact.png)
-
-![Real Houdini 22 Scene View, parameters, and KineFX/Groom node graph](docs/showcase/houdini-honeybee-gsplat-kinefx-groom-ui.png)
-
-The UI capture is from the real Houdini process. DCC Buddy set each audited frame
-and DCC-CUA captured the same exact Houdini PID/window through Windows Graphics
-Capture. Only the title bar was cropped to remove a local path; the Scene View,
-parameter editor, timeline, and node graph were not recreated. This remains
-engineering evidence rather than final beauty approval: pin removal cannot
-synthesize occluded anatomy, residual
-capture-support Gaussians remain visible, and the pinned specimen cannot supply
-biological flight or foot-contact motion. A final living-bee showcase still
-requires a cleaner licensed capture and dedicated contact/occlusion review.
-
-Source attribution and the separation between captured evidence and authored
-animation are documented in
-[`docs/showcase/honeybee-reference-license.md`](docs/showcase/honeybee-reference-license.md).
-
-### Photogrammetry high-poly quality gate
-
-![Licensed multiview input and real Houdini 22 high-poly proxy validation](docs/showcase/houdini-honeybee-highpoly-validation.webp)
-
-Increasing polygon count alone does not correct the captured specimen. A
-second licensed UCSB scan, `UCSB-IZC00038675`, contains 1,606,745 source faces.
-Keeping its largest connected component retains 1,281,475 faces; a
-UV-preserving 249,999-face proxy carries the source texture into a real
-Houdini 22 viewport for bounded interactive review.
-
-This audit intentionally fails final-asset acceptance. The pin intersects the
-body, the fixture base remains connected, and occluded legs, claws, antennae,
-and wing regions are incomplete. Those errors cannot be repaired by subdivision,
-decimation, Groom density, relighting, or denoising. The machine-readable
-counts, hashes, and acceptance result are in
-[`honeybee-highpoly-validation.json`](docs/showcase/honeybee-highpoly-validation.json).
-
-The next visual-quality stage must therefore use a clean licensed living-bee
-multiview capture (or another source with complete anatomy), retrain the GSplat,
-and pass source-view plus novel-view silhouette checks before KineFX and Groom
-are treated as final presentation layers.
-
-### Archived procedural rig validation (pre-GSplat)
-
-![Public-domain honeybee reference, procedural wireframe, and Karma motion test](docs/showcase/houdini-honeybee-workflow.gif)
-
-This archived validation uses an original DCC Buddy procedural insect prototype,
-not the SideFX sample. It is **not a captured or trained Gaussian Splat**, and
-its ant-like silhouette is not the visual-quality target for the honeybee
-showcase. The opening reference photograph makes that anatomical gap explicit.
-
-The Houdini 22 scene remains useful as technical evidence for MaterialX/Solaris
-LookDev, KineFX-driven motion, wing beats, head and antenna controls, articulated
-legs, and phase-delayed body motion. Karma uses one CC0 Poly Haven Residential
-Garden HDRI, ACES display conversion, neutral calibration spheres, and no
-duplicate sun or stylized green rim light.
-
-[Watch the 1280×720, 24 fps MP4](docs/showcase/houdini-honeybee-procedural-flight-v13.mp4)
-
-![Takeoff, flight, approach, and grounded contact review](docs/showcase/houdini-honeybee-flight-contact-sheet.png)
-
-The 96 rendered frames contain one animated insect: body motion blur is
-disabled, so takeoff silhouettes do not become a second model. The procedural
-leg controls were checked against a -0.003 floor tolerance. This numerical
-check does not replace collision/contact solving and the result is not accepted
-as final honeybee anatomy or grounded motion.
-
-![Procedural honeybee topology and shared LookDev calibration references](docs/showcase/houdini-honeybee-wireframe.png)
-
-The older calibration turntable remains useful for inspecting the prototype's
-materials and topology, but should not be read as scan evidence or final art:
-
-![Houdini 22 procedural honeybee LookDev turntable](docs/showcase/houdini-honeybee-lookdev-turntable.gif)
-
-Reference provenance, license terms, technical evidence, and known limitations
-are recorded in
-[`docs/showcase/honeybee-reference-license.md`](docs/showcase/honeybee-reference-license.md).
-The archived procedural model remains useful for topology and control-rig
-comparison, but it is superseded as GSplat provenance evidence by the captured
-specimen validation above.
-
-## Features
-
-- Embedded MCP Streamable HTTP server inside Houdini (OS-assigned instance port)
-- Auto-gateway with first-wins election (gateway port 9765)
-- Progressive skill loading (discover → load → unload)
-- Houdini Python (`hython`) and interactive UI-thread dispatch
-- Python 3.7+ package metadata for older Houdini runtimes
-- Bundled skills for scripting, scene inspection, node authoring, HDA execution, and automation
-- Wheel, sdist, and Houdini quickinstall ZIP release assets
-- Prometheus metrics endpoint (`/metrics`), job persistence, and workflow engine support
-- Optional licensed Houdini Docker E2E workflow
 
 ## Agent install (recommended)
 
