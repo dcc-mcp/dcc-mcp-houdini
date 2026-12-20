@@ -8,10 +8,9 @@
 </p>
 
 <!-- dcc-mcp-agent-quickstart:start -->
-
 ## Use Houdini with AI agents
 
-Install the official DCC Buddy Agent Skill. Codex users can use the native plugin
+Install the official DCC-MCP Agent Skill. Codex users can use the native plugin
 marketplace:
 
 ```powershell
@@ -24,7 +23,7 @@ the [official installation guide](https://github.com/dcc-mcp/dcc-mcp-agent-plugi
 enable this adapter, and verify that the running instance is registered:
 
 ```powershell
-dccmcp list
+dcc-mcp-cli list
 ```
 
 Then ask your agent:
