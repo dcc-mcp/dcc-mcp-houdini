@@ -10,7 +10,7 @@
 <!-- dcc-mcp-agent-quickstart:start -->
 ## Use Houdini with AI agents
 
-Install the official DCC-MCP Agent Skill. Codex users can use the native plugin
+Install the official DCC Buddy Agent Skill. Codex users can use the native plugin
 marketplace:
 
 ```powershell
@@ -23,7 +23,7 @@ the [official installation guide](https://github.com/dcc-mcp/dcc-mcp-agent-plugi
 enable this adapter, and verify that the running instance is registered:
 
 ```powershell
-dcc-mcp-cli list
+dccmcp list
 ```
 
 Then ask your agent:
@@ -38,19 +38,6 @@ The list must include `dcc_type=houdini`. If it does not, follow the
 
 <!-- dcc-mcp-coverage-pointer:start -->
 <!-- Generated from dcc-mcp-catalog.yml by scripts/generate_adapter_pointer.py in dcc-mcp/dcc-mcp-core. Do not edit by hand. -->
-
-## Features
-
-- Embedded MCP Streamable HTTP server inside Houdini (OS-assigned instance port)
-- Auto-gateway with first-wins election (gateway port 9765)
-- Progressive skill loading (discover → load → unload)
-- Houdini Python (`hython`) and interactive UI-thread dispatch
-- Python 3.7+ package metadata for older Houdini runtimes
-- Bundled skills for scripting, scene inspection, node authoring, HDA execution, and automation
-- Wheel, sdist, and Houdini quickinstall ZIP release assets
-- Prometheus metrics endpoint (`/metrics`), job persistence, and workflow engine support
-- Optional licensed Houdini Docker E2E workflow
-
 ## Part of the DCC Buddy host matrix
 
 **dcc-mcp-houdini** — Core Houdini adapter for DCC Buddy — Houdini tools exposed through
@@ -68,6 +55,18 @@ This block is generated from the catalog entry in
 [`dcc-mcp-catalog.yml`](https://github.com/dcc-mcp/dcc-mcp-core/blob/main/dcc-mcp-catalog.yml).
 Re-run the generator after changing the catalog.
 <!-- dcc-mcp-coverage-pointer:end -->
+
+## Features
+
+- Embedded MCP Streamable HTTP server inside Houdini (OS-assigned instance port)
+- Auto-gateway with first-wins election (gateway port 9765)
+- Progressive skill loading (discover → load → unload)
+- Houdini Python (`hython`) and interactive UI-thread dispatch
+- Python 3.7+ package metadata for older Houdini runtimes
+- Bundled skills for scripting, scene inspection, node authoring, HDA execution, and automation
+- Wheel, sdist, and Houdini quickinstall ZIP release assets
+- Prometheus metrics endpoint (`/metrics`), job persistence, and workflow engine support
+- Optional licensed Houdini Docker E2E workflow
 
 ## Showcase
 
