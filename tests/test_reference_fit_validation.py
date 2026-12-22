@@ -362,19 +362,25 @@ def test_reference_fit_rejects_non_finite_observed_state_bounds(bad_bounds):
 
 def test_verify_reference_fit_detects_is_cook_failed_without_errors():
     module = _load("verify_reference_fit")
-    node = SimpleNamespace(
+    bounds = {"min": [0.0, 0.0, 0.0], "max": [1.0, 1.0, 1.0]}
+    state = _state(bounds=bounds)
+    failed_node = SimpleNamespace(
         path=lambda: "/obj/geo1/OUT",
         errors=list,
         isCookFailed=lambda: True,
     )
+    healthy_node = _node()
 
-    result = _with_hou(
-        node,
-        lambda: module.verify_reference_fit("/obj/geo1/OUT", state=_state(), captures=_captures()),
-    )
+    def verify(node):
+        return module.verify_reference_fit("/obj/geo1/OUT", state=state, reference_bounds=bounds, captures=_captures())
+
+    result = _with_hou(failed_node, lambda: verify(failed_node))
+    control = _with_hou(healthy_node, lambda: verify(healthy_node))
 
     assert result["context"]["status"] == "unknown" and result["context"]["passed"] is False
     assert result["context"]["partial"] is True
+    assert any(f["check"] == "cook_status" for f in result["context"]["failures"])
+    assert control["context"]["status"] == "pass" and control["context"]["passed"] is True
 
 
 def test_readback_preserves_parameter_unavailable_and_marks_partial():
