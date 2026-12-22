@@ -15,6 +15,7 @@ from _validation_common import (
 from dcc_mcp_core.skill import skill_entry, skill_error, skill_exception, skill_success
 
 _MAX_PARAMETERS = 64
+_PARAMETER_UNAVAILABLE_PREFIX = "parameter:"
 _EXTRA_UNAVAILABLE = frozenset(("model_state", "geometry", "parameters", "parameters_truncated"))
 
 
@@ -53,8 +54,14 @@ def _parameter_readback(node: Any) -> tuple[dict[str, Any], list[str]]:
 def _cook_status(node: Any, force_cook: bool) -> dict[str, Any]:
     status: dict[str, Any] = {"force_cook": force_cook}
     if force_cook:
-        cooked = call(node, "cook", None, True)
-        status["cook_invoked"] = cooked is not None
+        cook_method = getattr(node, "cook", None)
+        status["cook_invoked"] = callable(cook_method)
+        if callable(cook_method):
+            try:
+                cook_method(True)
+            except Exception as exc:  # noqa: BLE001
+                status["cook_invoked"] = False
+                status["errors"] = ["{}: {}".format(type(exc).__name__, exc)]
     errors = call(node, "errors")
     warnings = call(node, "warnings")
     status["errors"] = [str(value) for value in errors] if isinstance(errors, (list, tuple)) else []
@@ -129,7 +136,10 @@ def readback_model_mutation(
             unavailable.add("model_state")
         if call(node, "geometry", None) is None:
             unavailable.add("geometry")
-        unavailable.intersection_update(set(CHECK_NAMES) | set(_EXTRA_UNAVAILABLE))
+        allowed = set(CHECK_NAMES) | set(_EXTRA_UNAVAILABLE)
+        unavailable = {
+            name for name in unavailable if name in allowed or name.startswith(_PARAMETER_UNAVAILABLE_PREFIX)
+        }
         partial = bool(unavailable)
         return skill_success(
             "Read back Houdini modeling mutation",

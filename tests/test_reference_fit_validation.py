@@ -253,7 +253,7 @@ def test_verify_reference_fit_rejects_invalid_fixed_view_captures(flags):
     )
 
     assert result["context"]["status"] == "fail"
-    assert any(f["check"] == "review_views" and f["view"] == "front" for f in result["context"]["failures"])
+    assert any(f.get("group") == "review_views" and f["view"] == "front" for f in result["context"]["failures"])
 
 
 def test_verify_reference_fit_preserves_unknown_for_missing_evidence():
@@ -311,3 +311,140 @@ def test_verify_reference_fit_validates_inputs():
     assert module.verify_reference_fit("/obj/geo1/OUT", spec={"checks": [], "bad": 1})["success"] is False
     assert module.verify_reference_fit("/obj/geo1/OUT", tolerance=-1)["success"] is False
     assert module.verify_reference_fit("/obj/geo1/OUT", views=["diagonal"])["success"] is False
+    assert module.verify_reference_fit("/obj/geo1/OUT", resolution=[0, 1080])["success"] is False
+    assert module.verify_reference_fit("/obj/geo1/OUT", resolution=[1920])["success"] is False
+
+
+@pytest.mark.parametrize(
+    "bad_bounds",
+    [
+        {"min": [float("nan"), 0.0, 0.0], "max": [1.0, 1.0, 1.0]},
+        {"min": [0.0, 0.0, 0.0], "max": [float("inf"), 1.0, 1.0]},
+        {"min": [True, 0.0, 0.0], "max": [1.0, 1.0, 1.0]},
+        {"min": [], "max": []},
+        {"min": [0.0, 0.0], "max": [1.0, 1.0]},
+        "not-a-mapping",
+    ],
+)
+def test_reference_fit_never_passes_with_non_finite_or_malformed_bounds(bad_bounds):
+    module = _load("verify_reference_fit")
+    bounds = {"min": [0.0, 0.0, 0.0], "max": [1.0, 1.0, 1.0]}
+    state = _state(bounds=bounds)
+
+    result = _with_hou(
+        _node(),
+        lambda: module.verify_reference_fit(
+            "/obj/geo1/OUT", state=state, reference_bounds=bad_bounds, captures=_captures()
+        ),
+    )
+
+    checks = {c["check"]: c for c in result["context"]["checks"]}
+    assert checks["reference_bounds"]["status"] == "unknown"
+    assert result["context"]["status"] == "unknown" and result["context"]["passed"] is False
+    assert result["context"]["partial"] is True
+
+
+@pytest.mark.parametrize("bad_bounds", [{"min": [float("nan"), 0, 0], "max": [1, 1, 1]}])
+def test_reference_fit_rejects_non_finite_observed_state_bounds(bad_bounds):
+    module = _load("verify_reference_fit")
+    bounds = {"min": [0.0, 0.0, 0.0], "max": [1.0, 1.0, 1.0]}
+
+    result = _with_hou(
+        _node(),
+        lambda: module.verify_reference_fit(
+            "/obj/geo1/OUT", state=_state(bounds=bad_bounds), reference_bounds=bounds, captures=_captures()
+        ),
+    )
+
+    assert result["context"]["status"] == "unknown" and result["context"]["passed"] is False
+    assert {c["check"]: c for c in result["context"]["checks"]}["reference_bounds"]["status"] == "unknown"
+
+
+def test_verify_reference_fit_detects_is_cook_failed_without_errors():
+    module = _load("verify_reference_fit")
+    node = SimpleNamespace(
+        path=lambda: "/obj/geo1/OUT",
+        errors=list,
+        isCookFailed=lambda: True,
+    )
+
+    result = _with_hou(
+        node,
+        lambda: module.verify_reference_fit("/obj/geo1/OUT", state=_state(), captures=_captures()),
+    )
+
+    assert result["context"]["status"] == "unknown" and result["context"]["passed"] is False
+    assert result["context"]["partial"] is True
+
+
+def test_readback_preserves_parameter_unavailable_and_marks_partial():
+    module = _load("readback_model_mutation")
+    node = _node(parms=[SimpleNamespace(name=lambda: "dist", eval=lambda: None, evalAsString=lambda: None)])
+
+    result = _with_hou(
+        node,
+        lambda: module.readback_model_mutation("/obj/geo1/OUT", export_model_state=_exporter()),
+    )
+
+    assert "parameter:dist" in result["context"]["unavailable"]
+    assert result["context"]["partial"] is True
+    assert result["postcondition"]["verified"] is False
+
+
+def test_readback_reports_cook_invoked_on_successful_hom_cook():
+    module = _load("readback_model_mutation")
+    node = _node()
+    node.cook = lambda force: None
+
+    result = _with_hou(
+        node,
+        lambda: module.readback_model_mutation("/obj/geo1/OUT", force_cook=True, export_model_state=_exporter()),
+    )
+
+    assert result["context"]["cook_status"]["cook_invoked"] is True
+    assert result["context"]["cook_status"]["cook_failed"] is False
+
+
+def test_verify_reference_fit_never_passes_without_reference_bounds():
+    module = _load("verify_reference_fit")
+    result = _with_hou(
+        _node(),
+        lambda: module.verify_reference_fit("/obj/geo1/OUT", state=_state(), captures=_captures()),
+    )
+
+    assert result["context"]["status"] == "unknown" and result["context"]["passed"] is False
+    assert result["context"]["partial"] is True
+    assert any(f["check"] == "reference_bounds" for f in result["context"]["failures"])
+
+
+def test_verify_reference_fit_never_passes_when_state_is_partial():
+    module = _load("verify_reference_fit")
+    bounds = {"min": [0.0, 0.0, 0.0], "max": [1.0, 1.0, 1.0]}
+    state = dict(_state(bounds=bounds), partial=True)
+
+    result = _with_hou(
+        _node(),
+        lambda: module.verify_reference_fit(
+            "/obj/geo1/OUT", state=state, reference_bounds=bounds, captures=_captures()
+        ),
+    )
+
+    assert result["context"]["status"] == "unknown" and result["context"]["passed"] is False
+    assert result["context"]["partial"] is True
+
+
+def test_verify_reference_fit_preserves_capture_failure_reason_codes():
+    module = _load("verify_reference_fit")
+    bounds = {"min": [0.0, 0.0, 0.0], "max": [1.0, 1.0, 1.0]}
+    captures = _captures(blank=True)
+
+    result = _with_hou(
+        _node(),
+        lambda: module.verify_reference_fit(
+            "/obj/geo1/OUT", state=_state(bounds=bounds), reference_bounds=bounds, captures=captures
+        ),
+    )
+
+    reasons = {f.get("check") for f in result["context"]["failures"]}
+    assert "blank" in reasons
+    assert result["context"]["status"] == "fail"

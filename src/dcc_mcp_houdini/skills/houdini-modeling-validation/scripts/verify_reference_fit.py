@@ -22,12 +22,14 @@ _MAX_CAPTURES = 16
 _VIEWPORT_TARGETS = frozenset(("active_viewport", "viewport", "scene_viewer"))
 
 
-def _resolution(value: Any) -> tuple[int, int]:
-    if not isinstance(value, (list, tuple)) or len(value) != 2:
+def _resolution(value: Any) -> Optional[tuple[int, int]]:
+    if value is None:
         return DEFAULT_RESOLUTION
+    if not isinstance(value, (list, tuple)) or len(value) != 2:
+        return None
     width, height = value
     if any(isinstance(v, bool) or not isinstance(v, int) or v < 1 for v in (width, height)):
-        return DEFAULT_RESOLUTION
+        return None
     return int(width), int(height)
 
 
@@ -78,11 +80,31 @@ def _numeric(value: Any) -> Optional[float]:
     return float(value)
 
 
+def _vector3(value: Any) -> Optional[list[float]]:
+    """Return a finite, non-boolean 3D numeric vector or None."""
+    if not isinstance(value, (list, tuple)) or len(value) != 3:
+        return None
+    numbers = [_numeric(item) for item in value]
+    if any(number is None for number in numbers):
+        return None
+    return [float(number) for number in numbers]
+
+
 def _bounds_of(state: dict[str, Any]) -> Optional[dict[str, list[float]]]:
     for mesh in state.get("meshes") or []:
         if isinstance(mesh, dict) and isinstance(mesh.get("bounds"), dict):
             return mesh["bounds"]
     return None
+
+
+def _parse_bounds(bounds: Any) -> Optional[dict[str, list[float]]]:
+    if not isinstance(bounds, dict):
+        return None
+    minimum = _vector3(bounds.get("min"))
+    maximum = _vector3(bounds.get("max"))
+    if minimum is None or maximum is None:
+        return None
+    return {"min": minimum, "max": maximum}
 
 
 def _reference_fit(
@@ -91,35 +113,23 @@ def _reference_fit(
     tolerance: float,
 ) -> tuple[dict[str, Any], list[dict[str, Any]]]:
     unavailable = normalized_unavailable(state)
-    observed = _bounds_of(state)
+    observed = _parse_bounds(_bounds_of(state))
+    reference = _parse_bounds(reference_bounds)
     details: dict[str, Any] = {
         "check": "reference_bounds",
         "tolerance": tolerance,
         "observed_bounds": observed,
-        "reference_bounds": reference_bounds,
+        "reference_bounds": reference,
     }
-    if "bounds" in unavailable or observed is None:
+    if "bounds" in unavailable or observed is None or reference is None:
         details["status"] = "unknown"
-        details["message"] = "cooked geometry bounds are unavailable"
-        return details, []
-    try:
-        observed_min = [float(v) for v in observed["min"]]
-        observed_max = [float(v) for v in observed["max"]]
-        reference_min = [float(v) for v in reference_bounds["min"]]
-        reference_max = [float(v) for v in reference_bounds["max"]]
-    except (KeyError, TypeError, ValueError):
-        details["status"] = "unknown"
-        details["message"] = "reference or observed bounds are malformed"
-        return details, []
-    if len({len(observed_min), len(observed_max), len(reference_min), len(reference_max)}) != 1:
-        details["status"] = "unknown"
-        details["message"] = "reference and observed bounds have different dimensions"
+        details["message"] = "cooked or reference bounds are unavailable or malformed"
         return details, []
     deltas = {
-        "min": [round(abs(a - b), 6) for a, b in zip(observed_min, reference_min)],
-        "max": [round(abs(a - b), 6) for a, b in zip(observed_max, reference_max)],
+        "min": [round(abs(a - b), 6) for a, b in zip(observed["min"], reference["min"])],
+        "max": [round(abs(a - b), 6) for a, b in zip(observed["max"], reference["max"])],
     }
-    max_delta = max(deltas["min"] + deltas["max"]) if deltas["min"] else 0.0
+    max_delta = max(deltas["min"] + deltas["max"])
     details["deltas"] = deltas
     details["max_delta"] = round(max_delta, 6)
     if max_delta > tolerance:
@@ -171,6 +181,8 @@ def verify_reference_fit(
     if not resolved_views:
         return skill_error("Invalid views", "views must be a non-empty subset of front, side, top, three_quarter")
     resolved_resolution = _resolution(resolution)
+    if resolved_resolution is None:
+        return skill_error("Invalid resolution", "resolution must be two positive integers")
     plan = review_view_plan(resolved_views, resolved_resolution)
 
     try:
@@ -184,14 +196,16 @@ def verify_reference_fit(
             return skill_error("Houdini node not found", node_path)
         resolved_path = path_of(node) or node_path
         errors = call(node, "errors")
-        if isinstance(errors, (list, tuple)) and errors:
+        cook_errors = [str(value) for value in errors] if isinstance(errors, (list, tuple)) else []
+        cook_failed = bool(cook_errors) or bool(call(node, "isCookFailed", False))
+        if cook_failed:
             return skill_success(
                 "Reference-fit verification blocked by failed cook",
                 node_path=resolved_path,
                 status="unknown",
                 passed=False,
                 failures=[{"check": "cook_status", "message": "SOP cook failed; failed state preserved"}],
-                cook_errors=[str(value) for value in errors],
+                cook_errors=cook_errors,
                 plan=plan,
                 partial=True,
                 state=state,
@@ -249,6 +263,18 @@ def verify_reference_fit(
                 status = "fail"
             elif status == "pass" and bounds_check["status"] == "unknown":
                 status = "unknown"
+        else:
+            checks.append(
+                {
+                    "check": "reference_bounds",
+                    "status": "unknown",
+                    "passed": False,
+                    "message": "reference_bounds not supplied",
+                }
+            )
+            failures.append({"check": "reference_bounds", "message": "reference_bounds not supplied"})
+            if status == "pass":
+                status = "unknown"
 
         if captures is None:
             checks.append(
@@ -261,7 +287,7 @@ def verify_reference_fit(
         else:
             view_failures = _capture_failures(plan, captures)
             for failure in view_failures:
-                failures.append({"check": "review_views", **dict(failure, check="review_views")})
+                failures.append(dict(failure, group="review_views"))
             checks.append(
                 {
                     "check": "review_views",
@@ -272,6 +298,16 @@ def verify_reference_fit(
             if view_failures:
                 status = "fail"
 
+        partial = (
+            bool(current_state.get("partial"))
+            or bool(unavailable - optional_unavailable)
+            or reference_bounds is None
+            or captures is None
+            or any(check["status"] == "unknown" for check in checks)
+        )
+        if partial and status == "pass":
+            status = "unknown"
+
         return skill_success(
             "Reference-fit verification completed",
             node_path=resolved_path,
@@ -280,12 +316,7 @@ def verify_reference_fit(
             checks=checks,
             failures=failures,
             plan=plan,
-            partial=(
-                bool(current_state.get("partial"))
-                or bool(unavailable - optional_unavailable)
-                or captures is None
-                or any(check["status"] == "unknown" for check in checks)
-            ),
+            partial=partial,
             state=current_state,
             capture_count=0 if captures is None else len(captures),
         )
