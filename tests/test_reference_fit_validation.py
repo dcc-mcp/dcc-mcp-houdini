@@ -1,0 +1,313 @@
+"""Tests for Houdini modeling readback and reference-fit verification."""
+
+from __future__ import annotations
+
+import importlib.util
+import itertools
+import sys
+from pathlib import Path
+from types import SimpleNamespace
+from unittest.mock import patch
+
+import pytest
+from skill_loader import skill_script_import_context
+
+_SCRIPTS = Path(__file__).parents[1] / "src" / "dcc_mcp_houdini" / "skills" / "houdini-modeling-validation" / "scripts"
+_MODULE_IDS = itertools.count(1)
+
+
+def _load(name):
+    path = _SCRIPTS / "{}.py".format(name)
+    module_name = "houdini_validation_{}_{}".format(name, next(_MODULE_IDS))
+    spec = importlib.util.spec_from_file_location(module_name, path)
+    module = importlib.util.module_from_spec(spec)
+    sys.modules[spec.name] = module
+    with skill_script_import_context(spec):
+        spec.loader.exec_module(module)
+    return module
+
+
+def _state(bounds=None, unavailable=None, partial=False, material="/mat/toy"):
+    mesh = {
+        "name": "OUT",
+        "uv_sets": 1,
+        "material": material,
+        "is_non_manifold": False,
+        "vertex_count": 8,
+    }
+    if bounds is not None:
+        mesh["bounds"] = bounds
+    return {
+        "schema_name": "dcc-mcp/model-state",
+        "schema_version": 1,
+        "partial": partial,
+        "unavailable": list(unavailable or []),
+        "parts": ["OUT"],
+        "hierarchy": ["/obj/geo1/OUT"],
+        "meshes": [mesh],
+        "objects": [{"name": "geo1", "transform": {"object_path": "/obj/geo1"}, "euler": [0.0, 0.0, 0.0]}],
+    }
+
+
+def _node(errors=(), warnings=(), force_cook_error=None, parms=None, geometry=True):
+    def cook(*_args):
+        if force_cook_error:
+            raise force_cook_error
+
+    return SimpleNamespace(
+        path=lambda: "/obj/geo1/OUT",
+        cook=cook,
+        errors=lambda: list(errors),
+        warnings=lambda: list(warnings),
+        isCookFailed=lambda: bool(errors),
+        cookProgress=lambda: 1.0,
+        parms=lambda: (
+            parms
+            if parms is not None
+            else [
+                SimpleNamespace(name=lambda n=name: n, eval=lambda v=value: v)
+                for name, value in (("divs", 8), ("rad", (0.5, 0.5)))
+            ]
+        ),
+        geometry=lambda: object() if geometry else None,
+    )
+
+
+def _exporter(state=None, calls=None):
+    def export(_path):
+        if calls is not None:
+            calls.append(True)
+        return {"success": True, "context": {"state": _state() if state is None else state}}
+
+    return export
+
+
+def _with_hou(node, fn):
+    with patch.dict(sys.modules, {"hou": SimpleNamespace(node=lambda _: node)}):
+        return fn()
+
+
+def test_readback_reports_parameters_cook_status_and_state():
+    module = _load("readback_model_mutation")
+    state = _state()
+    node = _node(
+        parms=[
+            SimpleNamespace(name=lambda: "dist", eval=lambda: 0.25),
+            SimpleNamespace(name=lambda: "group", eval=lambda: "*"),
+        ]
+    )
+    exporter = _exporter(state)
+
+    result = _with_hou(node, lambda: module.readback_model_mutation("/obj/geo1/OUT", export_model_state=exporter))
+
+    assert result["success"] is True
+    context = result["context"]
+    assert context["parameters"] == {"dist": 0.25, "group": "*"}
+    assert context["cook_status"]["status"] == "cooked"
+    assert context["cook_status"]["cook_failed"] is False
+    assert context["state"] == state
+    assert result["postcondition"]["verified"] is True
+    assert context["partial"] is False
+
+
+def test_readback_preserves_failed_cook_state():
+    module = _load("readback_model_mutation")
+    called = []
+    exporter = _exporter(calls=called)
+    node = _node(errors=("SOP cook error",))
+
+    result = _with_hou(node, lambda: module.readback_model_mutation("/obj/geo1/OUT", export_model_state=exporter))
+
+    assert result["success"] is True
+    context = result["context"]
+    assert context["cook_status"]["status"] == "failed"
+    assert context["cook_status"]["errors"] == ["SOP cook error"]
+    assert context["state"] is None
+    assert "model_state" in context["unavailable"]
+    assert context["partial"] is True
+    assert result["postcondition"]["verified"] is False
+    assert called == []
+
+
+def test_readback_marks_partial_when_state_declares_unavailable_checks():
+    module = _load("readback_model_mutation")
+    state = _state(unavailable=["non_manifold"])
+    exporter = _exporter(state)
+
+    result = _with_hou(
+        _node(),
+        lambda: module.readback_model_mutation("/obj/geo1/OUT", force_cook=True, export_model_state=exporter),
+    )
+
+    assert result["context"]["cook_status"]["force_cook"] is True
+    assert result["context"]["partial"] is True
+    assert result["context"]["unavailable"] == ["non_manifold"]
+    assert result["context"]["state"] == state
+
+
+def test_readback_discloses_bad_state_without_claiming_pass():
+    module = _load("readback_model_mutation")
+
+    def exporter(_path):
+        return {"success": True, "context": {"state": {"schema_name": "wrong"}}}
+
+    result = _with_hou(
+        _node(),
+        lambda: module.readback_model_mutation("/obj/geo1/OUT", export_model_state=exporter),
+    )
+
+    assert result["context"]["state"] is None
+    assert result["context"]["partial"] is True
+    assert "model_state" in result["context"]["unavailable"]
+    assert "failed" in result["context"]["state_error"]
+
+
+def test_readback_rejects_invalid_node_path():
+    module = _load("readback_model_mutation")
+    assert module.readback_model_mutation("")["success"] is False
+
+
+def _captures(width=1920, height=1080, **flags):
+    records = []
+    for view in ("front", "side", "top", "three_quarter"):
+        records.append({"view": view, "width": width, "height": height, "target": "active_viewport", **flags})
+    return records
+
+
+def test_verify_reference_fit_passes_with_complete_repeatable_evidence():
+    module = _load("verify_reference_fit")
+    bounds = {"min": [0.0, 0.0, 0.0], "max": [1.0, 2.0, 3.0]}
+    state = _state(bounds=bounds)
+
+    result = _with_hou(
+        _node(),
+        lambda: module.verify_reference_fit(
+            "/obj/geo1/OUT",
+            state=state,
+            spec={"checks": ["parts", "materials", "uv_coverage"]},
+            reference_bounds=bounds,
+            captures=_captures(),
+        ),
+    )
+
+    context = result["context"]
+    assert result["success"] is True
+    assert context["status"] == "pass" and context["passed"] is True
+    assert context["partial"] is False
+    assert len(context["plan"]) == 4
+    assert {check["check"]: check["status"] for check in context["checks"]}["review_views"] == "pass"
+    assert {check["check"]: check["status"] for check in context["checks"]}["reference_bounds"] == "pass"
+
+
+def test_verify_reference_fit_without_captures_is_unknown_with_repeatable_plan():
+    module = _load("verify_reference_fit")
+    bounds = {"min": [0.0, 0.0, 0.0], "max": [1.0, 1.0, 1.0]}
+
+    result = _with_hou(
+        _node(),
+        lambda: module.verify_reference_fit(
+            "/obj/geo1/OUT", state=_state(bounds=bounds), reference_bounds=bounds, resolution=[640, 360]
+        ),
+    )
+
+    context = result["context"]
+    assert context["status"] == "unknown"
+    assert context["passed"] is False
+    assert context["partial"] is True
+    assert all(entry["resolution"] == [640, 360] for entry in context["plan"])
+    assert any(f["check"] == "review_views" and f["message"] == "captures not supplied" for f in context["failures"])
+
+
+def test_verify_reference_fit_fails_on_out_of_tolerance_bounds():
+    module = _load("verify_reference_fit")
+    bounds = {"min": [0.0, 0.0, 0.0], "max": [1.0, 1.0, 1.0]}
+    reference = {"min": [0.0, 0.0, 0.0], "max": [1.2, 1.0, 1.0]}
+
+    result = _with_hou(
+        _node(),
+        lambda: module.verify_reference_fit(
+            "/obj/geo1/OUT",
+            state=_state(bounds=bounds),
+            reference_bounds=reference,
+            tolerance=0.05,
+            captures=_captures(),
+        ),
+    )
+
+    assert result["context"]["status"] == "fail"
+    assert any(f["check"] == "reference_bounds" for f in result["context"]["failures"])
+
+
+@pytest.mark.parametrize("flags", [{"blank": True}, {"hidden": True}, {"blocked": True}, {"width": 800}])
+def test_verify_reference_fit_rejects_invalid_fixed_view_captures(flags):
+    module = _load("verify_reference_fit")
+    bounds = {"min": [0.0, 0.0, 0.0], "max": [1.0, 1.0, 1.0]}
+    captures = _captures()
+    captures[0].update(flags)
+
+    result = _with_hou(
+        _node(),
+        lambda: module.verify_reference_fit(
+            "/obj/geo1/OUT", state=_state(bounds=bounds), reference_bounds=bounds, captures=captures
+        ),
+    )
+
+    assert result["context"]["status"] == "fail"
+    assert any(f["check"] == "review_views" and f["view"] == "front" for f in result["context"]["failures"])
+
+
+def test_verify_reference_fit_preserves_unknown_for_missing_evidence():
+    module = _load("verify_reference_fit")
+    state = _state(material=None, unavailable=["materials"])
+
+    result = _with_hou(
+        _node(),
+        lambda: module.verify_reference_fit("/obj/geo1/OUT", state=state, captures=_captures()),
+    )
+
+    assert result["context"]["status"] == "unknown"
+    assert result["context"]["partial"] is True
+    assert any(c["check"] == "materials" and c["status"] == "unknown" for c in result["context"]["checks"])
+
+
+def test_verify_reference_fit_honors_spec_disabled_unavailable_check():
+    module = _load("verify_reference_fit")
+    bounds = {"min": [0.0, 0.0, 0.0], "max": [1.0, 1.0, 1.0]}
+    state = _state(bounds=bounds, unavailable=["non_manifold"])
+    spec = {
+        "checks": ["parts", "hierarchy", "materials", "uv_coverage", "non_manifold", "euler"],
+        "allow_non_manifold": True,
+    }
+
+    result = _with_hou(
+        _node(),
+        lambda: module.verify_reference_fit(
+            "/obj/geo1/OUT", state=state, spec=spec, reference_bounds=bounds, captures=_captures()
+        ),
+    )
+
+    assert result["context"]["status"] == "pass"
+    assert result["context"]["partial"] is False
+    assert {c["check"]: c["status"] for c in result["context"]["checks"]}["non_manifold"] == "pass"
+
+
+def test_verify_reference_fit_does_not_pass_failed_cook():
+    module = _load("verify_reference_fit")
+    result = _with_hou(
+        _node(errors=("cook failed",)),
+        lambda: module.verify_reference_fit("/obj/geo1/OUT", state=_state(), captures=_captures()),
+    )
+
+    assert result["context"]["status"] == "unknown"
+    assert result["context"]["passed"] is False
+    assert result["context"]["partial"] is True
+    assert result["context"]["cook_errors"] == ["cook failed"]
+
+
+def test_verify_reference_fit_validates_inputs():
+    module = _load("verify_reference_fit")
+    assert module.verify_reference_fit("")["success"] is False
+    assert module.verify_reference_fit("/obj/geo1/OUT", state={"schema_name": "bad"})["success"] is False
+    assert module.verify_reference_fit("/obj/geo1/OUT", spec={"checks": [], "bad": 1})["success"] is False
+    assert module.verify_reference_fit("/obj/geo1/OUT", tolerance=-1)["success"] is False
+    assert module.verify_reference_fit("/obj/geo1/OUT", views=["diagonal"])["success"] is False

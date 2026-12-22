@@ -66,7 +66,7 @@ server.list_skills()
 - `houdini_copernicus__create_cop_network`, `create_cop_node`, `build_composite_chain`, `cook_cop_node`, `inspect_cop_output`, `inspect_cop_network`, `validate_cop_network`
 
 ### validation (load on demand)
-- `houdini_modeling_validation__export_model_state`
+- `houdini_modeling_validation__export_model_state`, `readback_model_mutation`, `verify_reference_fit`
 
 ### interchange (load on demand)
 - `houdini_interchange__probe_file`, `import_geometry`, `export_geometry`, `export_alembic`, `export_fbx`, `export_usd`
