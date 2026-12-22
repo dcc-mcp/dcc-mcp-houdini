@@ -65,7 +65,9 @@ def _capture_failures(
                 }
             )
         target = capture.get("target")
-        if target is not None and str(target) not in _VIEWPORT_TARGETS:
+        if target is None:
+            failures.append({"view": view, "check": "missing", "message": "capture target is missing"})
+        elif str(target) not in _VIEWPORT_TARGETS:
             failures.append({"view": view, "check": "target", "message": "capture target must be a viewport"})
         if capture.get("hidden") or capture.get("blocked"):
             failures.append({"view": view, "check": "hidden", "message": "window is hidden or blocked"})
@@ -99,9 +101,7 @@ def _bounds_of(state: dict[str, Any]) -> Optional[dict[str, list[float]]]:
     union_max: Optional[list[float]] = None
     found = False
     for mesh in meshes:
-        if not isinstance(mesh, dict) or not isinstance(mesh.get("bounds"), dict):
-            continue
-        bounds = _parse_bounds(mesh["bounds"])
+        bounds = _parse_bounds(mesh.get("bounds")) if isinstance(mesh, dict) else None
         if bounds is None:
             return None
         found = True
@@ -122,6 +122,8 @@ def _parse_bounds(bounds: Any) -> Optional[dict[str, list[float]]]:
     minimum = _vector3(bounds.get("min"))
     maximum = _vector3(bounds.get("max"))
     if minimum is None or maximum is None:
+        return None
+    if any(low > high for low, high in zip(minimum, maximum)):
         return None
     return {"min": minimum, "max": maximum}
 
@@ -195,8 +197,12 @@ def verify_reference_fit(
             return skill_error("Invalid model spec", str(exc))
     if tolerance is not None and (_numeric(tolerance) is None or float(tolerance) < 0.0):
         return skill_error("Invalid tolerance", "tolerance must be a finite non-negative number")
-    if captures is not None and (not isinstance(captures, list) or len(captures) > _MAX_CAPTURES):
-        return skill_error("Invalid captures", "captures must be an array of at most 16 capture records")
+    if captures is not None:
+        if not isinstance(captures, list) or len(captures) > _MAX_CAPTURES:
+            return skill_error("Invalid captures", "captures must be an array of at most 16 capture records")
+        capture_views = [str(capture.get("view")) for capture in captures if isinstance(capture, dict)]
+        if len(set(capture_views)) != len(capture_views):
+            return skill_error("Invalid captures", "captures must contain at most one record per view")
     if export_model_state is not None and not callable(export_model_state):
         return skill_error("Invalid state export", "export_model_state must be callable when supplied")
 

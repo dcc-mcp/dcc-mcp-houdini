@@ -619,3 +619,103 @@ def test_missing_and_observed_view_failures_combine_to_fail():
     assert {c["check"]: c for c in result["context"]["checks"]}["review_views"]["status"] == "fail"
     reasons = {f.get("check") for f in result["context"]["failures"]}
     assert "blank" in reasons and "missing" in reasons
+
+
+def test_reference_fit_returns_unknown_when_any_mesh_lacks_bounds():
+    module = _load("verify_reference_fit")
+    bounds = {"min": [0.0, 0.0, 0.0], "max": [1.0, 1.0, 1.0]}
+    state = _state(bounds=bounds)
+    state["meshes"].append(
+        {
+            "name": "OUT2",
+            "uv_sets": 1,
+            "material": "/mat/toy",
+            "is_non_manifold": False,
+            "vertex_count": 8,
+        }
+    )
+
+    result = _with_hou(
+        _node(),
+        lambda: module.verify_reference_fit(
+            "/obj/geo1/OUT", state=state, reference_bounds=bounds, captures=_captures()
+        ),
+    )
+
+    assert result["context"]["status"] == "unknown" and result["context"]["passed"] is False
+    assert result["context"]["partial"] is True
+    assert {c["check"]: c for c in result["context"]["checks"]}["reference_bounds"]["status"] == "unknown"
+
+
+@pytest.mark.parametrize(
+    "bounds",
+    [
+        {"min": [2.0, 0.0, 0.0], "max": [-1.0, 1.0, 1.0]},
+        {"min": [0.0, 3.0, 0.0], "max": [1.0, 1.0, 1.0]},
+        {"min": [0.0, 0.0, 2.0], "max": [1.0, 1.0, 1.0]},
+    ],
+)
+def test_reference_fit_rejects_inverted_bounds(bounds):
+    module = _load("verify_reference_fit")
+
+    result = _with_hou(
+        _node(),
+        lambda: module.verify_reference_fit(
+            "/obj/geo1/OUT", state=_state(bounds=bounds), reference_bounds=bounds, captures=_captures()
+        ),
+    )
+
+    assert result["context"]["status"] == "unknown" and result["context"]["passed"] is False
+    assert result["context"]["partial"] is True
+    assert {c["check"]: c for c in result["context"]["checks"]}["reference_bounds"]["status"] == "unknown"
+
+
+def test_reference_fit_accepts_degenerate_equal_endpoint_bounds():
+    module = _load("verify_reference_fit")
+    bounds = {"min": [1.0, 1.0, 1.0], "max": [1.0, 1.0, 1.0]}
+
+    result = _with_hou(
+        _node(),
+        lambda: module.verify_reference_fit(
+            "/obj/geo1/OUT", state=_state(bounds=bounds), reference_bounds=bounds, captures=_captures()
+        ),
+    )
+
+    assert result["context"]["status"] == "pass" and result["context"]["passed"] is True
+    assert result["context"]["partial"] is False
+
+
+def test_verify_reference_fit_rejects_duplicate_capture_views():
+    module = _load("verify_reference_fit")
+    bounds = {"min": [0.0, 0.0, 0.0], "max": [1.0, 1.0, 1.0]}
+    captures = _captures()
+    captures.append(dict(captures[0], hidden=True))
+
+    result = _with_hou(
+        _node(),
+        lambda: module.verify_reference_fit(
+            "/obj/geo1/OUT", state=_state(bounds=bounds), reference_bounds=bounds, captures=captures
+        ),
+    )
+
+    assert result["success"] is False
+    assert "at most one record per view" in result["error"]
+
+
+def test_verify_reference_fit_missing_capture_target_is_unknown_and_partial():
+    module = _load("verify_reference_fit")
+    bounds = {"min": [0.0, 0.0, 0.0], "max": [1.0, 1.0, 1.0]}
+    captures = _captures()
+    del captures[0]["target"]
+
+    result = _with_hou(
+        _node(),
+        lambda: module.verify_reference_fit(
+            "/obj/geo1/OUT", state=_state(bounds=bounds), reference_bounds=bounds, captures=captures
+        ),
+    )
+
+    assert result["context"]["status"] == "unknown" and result["context"]["passed"] is False
+    assert result["context"]["partial"] is True
+    assert {c["check"]: c for c in result["context"]["checks"]}["review_views"]["status"] == "unknown"
+    assert any(f.get("check") == "missing" and f.get("view") == "front" for f in result["context"]["failures"])
