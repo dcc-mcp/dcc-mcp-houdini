@@ -448,3 +448,168 @@ def test_verify_reference_fit_preserves_capture_failure_reason_codes():
     reasons = {f.get("check") for f in result["context"]["failures"]}
     assert "blank" in reasons
     assert result["context"]["status"] == "fail"
+
+
+def test_readback_force_cook_exception_is_not_overwritten():
+    module = _load("readback_model_mutation")
+    node = _node()
+    called = []
+    exporter = _exporter(calls=called)
+
+    def failing_cook(_force):
+        raise RuntimeError("cook exploded")
+
+    node.cook = failing_cook
+    result = _with_hou(
+        node,
+        lambda: module.readback_model_mutation("/obj/geo1/OUT", force_cook=True, export_model_state=exporter),
+    )
+
+    cook_status = result["context"]["cook_status"]
+    assert cook_status["cook_raised"] is True
+    assert cook_status["cook_failed"] is True
+    assert cook_status["status"] == "failed"
+    assert "RuntimeError: cook exploded" in cook_status["errors"]
+    assert called == []
+    assert result["context"]["state"] is None
+    assert result["context"]["partial"] is True
+    assert result["postcondition"]["verified"] is False
+
+
+def test_readback_does_not_access_geometry_after_failed_cook():
+    module = _load("readback_model_mutation")
+    node = _node()
+    node.geometry = lambda: (_ for _ in ()).throw(AssertionError("geometry must not be read"))
+    node.isCookFailed = lambda: True
+
+    result = _with_hou(
+        node,
+        lambda: module.readback_model_mutation("/obj/geo1/OUT", export_model_state=_exporter()),
+    )
+
+    assert result["context"]["cook_status"]["cook_failed"] is True
+    assert "geometry" not in result["context"]["unavailable"]
+    assert result["context"]["partial"] is True
+
+
+@pytest.mark.parametrize(
+    "observed_max,tolerance",
+    [
+        ([1.0100004, 1.0, 1.0], 0.01),
+        ([1.0000004, 1.0, 1.0], 0.0),
+    ],
+)
+def test_reference_fit_uses_unrounded_delta_for_tolerance(observed_max, tolerance):
+    module = _load("verify_reference_fit")
+    reference = {"min": [0.0, 0.0, 0.0], "max": [1.0, 1.0, 1.0]}
+    state = _state(bounds={"min": [0.0, 0.0, 0.0], "max": observed_max})
+
+    result = _with_hou(
+        _node(),
+        lambda: module.verify_reference_fit(
+            "/obj/geo1/OUT",
+            state=state,
+            reference_bounds=reference,
+            tolerance=tolerance,
+            captures=_captures(),
+        ),
+    )
+
+    checks = {c["check"]: c for c in result["context"]["checks"]}
+    assert checks["reference_bounds"]["status"] == "fail"
+    assert result["context"]["status"] == "fail" and result["context"]["passed"] is False
+
+
+def test_reference_fit_aggregates_bounds_across_all_meshes():
+    module = _load("verify_reference_fit")
+    expected_union = {"min": [-1.0, 0.0, 0.0], "max": [2.0, 1.0, 1.0]}
+    state = _state(bounds={"min": [0.0, 0.0, 0.0], "max": [1.0, 1.0, 1.0]})
+    state["meshes"].append(
+        {
+            "name": "OUT2",
+            "uv_sets": 1,
+            "material": "/mat/toy",
+            "is_non_manifold": False,
+            "vertex_count": 8,
+            "bounds": {"min": [-1.0, 0.0, 0.0], "max": [2.0, 1.0, 1.0]},
+        }
+    )
+
+    result = _with_hou(
+        _node(),
+        lambda: module.verify_reference_fit(
+            "/obj/geo1/OUT",
+            state=state,
+            reference_bounds={"min": [0.0, 0.0, 0.0], "max": [1.0, 1.0, 1.0]},
+            captures=_captures(),
+        ),
+    )
+
+    checks = {c["check"]: c for c in result["context"]["checks"]}
+    assert checks["reference_bounds"]["observed_bounds"] == expected_union
+    assert checks["reference_bounds"]["status"] == "fail"
+    assert result["context"]["status"] == "fail"
+
+
+def test_reference_fit_returns_unknown_when_any_mesh_bounds_invalid():
+    module = _load("verify_reference_fit")
+    bounds = {"min": [0.0, 0.0, 0.0], "max": [1.0, 1.0, 1.0]}
+    state = _state(bounds=bounds)
+    state["meshes"].append(
+        {
+            "name": "OUT2",
+            "uv_sets": 1,
+            "material": "/mat/toy",
+            "is_non_manifold": False,
+            "vertex_count": 8,
+            "bounds": {"min": [float("nan"), 0.0, 0.0], "max": [1.0, 1.0, 1.0]},
+        }
+    )
+
+    result = _with_hou(
+        _node(),
+        lambda: module.verify_reference_fit(
+            "/obj/geo1/OUT", state=state, reference_bounds=bounds, captures=_captures()
+        ),
+    )
+
+    assert result["context"]["status"] == "unknown" and result["context"]["passed"] is False
+    assert result["context"]["partial"] is True
+    assert {c["check"]: c for c in result["context"]["checks"]}["reference_bounds"]["status"] == "unknown"
+
+
+@pytest.mark.parametrize("captures", [[], _captures()[:2]])
+def test_missing_view_captures_are_unknown_and_partial(captures):
+    module = _load("verify_reference_fit")
+    bounds = {"min": [0.0, 0.0, 0.0], "max": [1.0, 1.0, 1.0]}
+
+    result = _with_hou(
+        _node(),
+        lambda: module.verify_reference_fit(
+            "/obj/geo1/OUT", state=_state(bounds=bounds), reference_bounds=bounds, captures=captures
+        ),
+    )
+
+    assert result["context"]["status"] == "unknown" and result["context"]["passed"] is False
+    assert result["context"]["partial"] is True
+    assert {c["check"]: c for c in result["context"]["checks"]}["review_views"]["status"] == "unknown"
+    assert any(f.get("check") == "missing" for f in result["context"]["failures"])
+
+
+def test_missing_and_observed_view_failures_combine_to_fail():
+    module = _load("verify_reference_fit")
+    bounds = {"min": [0.0, 0.0, 0.0], "max": [1.0, 1.0, 1.0]}
+    captures = _captures()[:2]
+    captures[0]["blank"] = True
+
+    result = _with_hou(
+        _node(),
+        lambda: module.verify_reference_fit(
+            "/obj/geo1/OUT", state=_state(bounds=bounds), reference_bounds=bounds, captures=captures
+        ),
+    )
+
+    assert result["context"]["status"] == "fail" and result["context"]["passed"] is False
+    assert {c["check"]: c for c in result["context"]["checks"]}["review_views"]["status"] == "fail"
+    reasons = {f.get("check") for f in result["context"]["failures"]}
+    assert "blank" in reasons and "missing" in reasons

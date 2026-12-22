@@ -91,10 +91,29 @@ def _vector3(value: Any) -> Optional[list[float]]:
 
 
 def _bounds_of(state: dict[str, Any]) -> Optional[dict[str, list[float]]]:
-    for mesh in state.get("meshes") or []:
-        if isinstance(mesh, dict) and isinstance(mesh.get("bounds"), dict):
-            return mesh["bounds"]
-    return None
+    """Return the union of bounds across all meshes, or None if any is invalid."""
+    meshes = state.get("meshes") or []
+    if not isinstance(meshes, (list, tuple)):
+        return None
+    union_min: Optional[list[float]] = None
+    union_max: Optional[list[float]] = None
+    found = False
+    for mesh in meshes:
+        if not isinstance(mesh, dict) or not isinstance(mesh.get("bounds"), dict):
+            continue
+        bounds = _parse_bounds(mesh["bounds"])
+        if bounds is None:
+            return None
+        found = True
+        if union_min is None or union_max is None:
+            union_min = list(bounds["min"])
+            union_max = list(bounds["max"])
+        else:
+            union_min = [min(a, b) for a, b in zip(union_min, bounds["min"])]
+            union_max = [max(a, b) for a, b in zip(union_max, bounds["max"])]
+    if not found:
+        return None
+    return {"min": union_min, "max": union_max}
 
 
 def _parse_bounds(bounds: Any) -> Optional[dict[str, list[float]]]:
@@ -113,7 +132,7 @@ def _reference_fit(
     tolerance: float,
 ) -> tuple[dict[str, Any], list[dict[str, Any]]]:
     unavailable = normalized_unavailable(state)
-    observed = _parse_bounds(_bounds_of(state))
+    observed = _bounds_of(state)
     reference = _parse_bounds(reference_bounds)
     details: dict[str, Any] = {
         "check": "reference_bounds",
@@ -125,11 +144,15 @@ def _reference_fit(
         details["status"] = "unknown"
         details["message"] = "cooked or reference bounds are unavailable or malformed"
         return details, []
-    deltas = {
-        "min": [round(abs(a - b), 6) for a, b in zip(observed["min"], reference["min"])],
-        "max": [round(abs(a - b), 6) for a, b in zip(observed["max"], reference["max"])],
+    raw_deltas = {
+        "min": [abs(a - b) for a, b in zip(observed["min"], reference["min"])],
+        "max": [abs(a - b) for a, b in zip(observed["max"], reference["max"])],
     }
-    max_delta = max(deltas["min"] + deltas["max"])
+    max_delta = max(raw_deltas["min"] + raw_deltas["max"])
+    deltas = {
+        "min": [round(value, 6) for value in raw_deltas["min"]],
+        "max": [round(value, 6) for value in raw_deltas["max"]],
+    }
     details["deltas"] = deltas
     details["max_delta"] = round(max_delta, 6)
     if max_delta > tolerance:
@@ -288,15 +311,25 @@ def verify_reference_fit(
             view_failures = _capture_failures(plan, captures)
             for failure in view_failures:
                 failures.append(dict(failure, group="review_views"))
+            observed_failures = [f for f in view_failures if f["check"] != "missing"]
+            missing_views = [f for f in view_failures if f["check"] == "missing"]
+            if observed_failures:
+                view_status = "fail"
+            elif missing_views:
+                view_status = "unknown"
+            else:
+                view_status = "pass"
             checks.append(
                 {
                     "check": "review_views",
-                    "status": "fail" if view_failures else "pass",
-                    "passed": not view_failures,
+                    "status": view_status,
+                    "passed": view_status == "pass",
                 }
             )
-            if view_failures:
+            if observed_failures:
                 status = "fail"
+            elif status == "pass" and missing_views:
+                status = "unknown"
 
         partial = (
             bool(current_state.get("partial"))

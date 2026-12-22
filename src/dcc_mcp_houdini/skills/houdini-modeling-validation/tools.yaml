@@ -113,8 +113,8 @@ tools:
           description: Reference bounding box with min and max 3D vectors.
           required: [min, max]
           properties:
-            min: {type: array, items: {type: number}, minItems: 1}
-            max: {type: array, items: {type: number}, minItems: 1}
+            min: {type: array, items: {type: number}, minItems: 3, maxItems: 3}
+            max: {type: array, items: {type: number}, minItems: 3, maxItems: 3}
         tolerance:
           type: number
           minimum: 0

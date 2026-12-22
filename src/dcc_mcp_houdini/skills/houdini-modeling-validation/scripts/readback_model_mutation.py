@@ -52,7 +52,7 @@ def _parameter_readback(node: Any) -> tuple[dict[str, Any], list[str]]:
 
 
 def _cook_status(node: Any, force_cook: bool) -> dict[str, Any]:
-    status: dict[str, Any] = {"force_cook": force_cook}
+    status: dict[str, Any] = {"force_cook": force_cook, "cook_raised": False}
     if force_cook:
         cook_method = getattr(node, "cook", None)
         status["cook_invoked"] = callable(cook_method)
@@ -61,12 +61,14 @@ def _cook_status(node: Any, force_cook: bool) -> dict[str, Any]:
                 cook_method(True)
             except Exception as exc:  # noqa: BLE001
                 status["cook_invoked"] = False
+                status["cook_raised"] = True
                 status["errors"] = ["{}: {}".format(type(exc).__name__, exc)]
     errors = call(node, "errors")
     warnings = call(node, "warnings")
-    status["errors"] = [str(value) for value in errors] if isinstance(errors, (list, tuple)) else []
+    hom_errors = [str(value) for value in errors] if isinstance(errors, (list, tuple)) else []
+    status["errors"] = hom_errors + list(status.get("errors") or [])
     status["warnings"] = [str(value) for value in warnings] if isinstance(warnings, (list, tuple)) else []
-    status["cook_failed"] = bool(status["errors"]) or bool(call(node, "isCookFailed", False))
+    status["cook_failed"] = status["cook_raised"] or bool(status["errors"]) or bool(call(node, "isCookFailed", False))
     cook_progress = call(node, "cookProgress")
     if cook_progress is not None:
         try:
@@ -134,7 +136,7 @@ def readback_model_mutation(
 
         if cook["cook_failed"] or state is None:
             unavailable.add("model_state")
-        if call(node, "geometry", None) is None:
+        if not cook["cook_failed"] and call(node, "geometry", None) is None:
             unavailable.add("geometry")
         allowed = set(CHECK_NAMES) | set(_EXTRA_UNAVAILABLE)
         unavailable = {
