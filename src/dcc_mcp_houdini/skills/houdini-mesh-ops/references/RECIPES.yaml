@@ -1,0 +1,795 @@
+# Houdini modeling recipe pack for houdini-mesh-ops.
+#
+# Every recipe routes only to concrete tools published in the sibling
+# tools.yaml and keeps inputs_schema aligned with those tool contracts.
+# Placeholders are quoted ("${param}") so YAML preserves them verbatim for
+# callers to materialize from validated inputs (falling back to schema defaults).
+
+pack:
+  name: houdini-mesh-ops
+  version: "1.0.0"
+  dcc: houdini
+  output_contract_format: draft-2020-12
+
+recipes:
+  - name: loft_sections
+    dcc: houdini
+    description: Build a polygon loft from two to sixty-four ordered section SOPs sharing a parent SOP network.
+    toolset_profiles: [mesh-ops]
+    inputs_schema:
+      type: object
+      additionalProperties: false
+      required:
+        - sections
+      properties:
+        sections:
+          type: array
+          minItems: 2
+          maxItems: 64
+          uniqueItems: true
+          items:
+            type: string
+            minLength: 1
+    steps:
+      - tool: houdini_mesh_ops__loft_sections
+        arguments:
+          sections: "${sections}"
+    output_contract:
+      type: object
+      required: [sections, merge_node, node, readback]
+      properties:
+        sections:
+          type: array
+          minItems: 2
+          maxItems: 64
+          items:
+            type: string
+            minLength: 1
+        merge_node:
+          type: object
+        node:
+          type: object
+        readback:
+          type: object
+          required: [verified, point_count, primitive_count, vertex_count]
+          properties:
+            verified:
+              type: boolean
+              const: true
+            point_count:
+              type: integer
+              minimum: 0
+            primitive_count:
+              type: integer
+              minimum: 1
+            vertex_count:
+              type: integer
+              minimum: 0
+
+  - name: lathe_profile
+    dcc: houdini
+    description: Revolve a profile SOP around an explicit axis with bounded segments and cooked readback.
+    toolset_profiles: [mesh-ops]
+    inputs_schema:
+      type: object
+      additionalProperties: false
+      required:
+        - profile
+      properties:
+        profile:
+          type: string
+          minLength: 1
+        axis:
+          type: string
+          enum: [x, y, z]
+          default: y
+        origin:
+          type: array
+          minItems: 3
+          maxItems: 3
+          items:
+            type: number
+            minimum: -1000000
+            maximum: 1000000
+          default: [0.0, 0.0, 0.0]
+        segments:
+          type: integer
+          minimum: 3
+          maximum: 256
+          default: 32
+    steps:
+      - tool: houdini_mesh_ops__lathe_profile
+        arguments:
+          profile: "${profile}"
+          axis: "${axis}"
+          origin: "${origin}"
+          segments: "${segments}"
+    output_contract:
+      type: object
+      required: [profile, node, parameters, readback]
+      properties:
+        profile:
+          type: string
+          minLength: 1
+        node:
+          type: object
+        parameters:
+          type: object
+        readback:
+          type: object
+          required: [verified, point_count, primitive_count, vertex_count]
+          properties:
+            verified:
+              type: boolean
+              const: true
+            point_count:
+              type: integer
+              minimum: 0
+            primitive_count:
+              type: integer
+              minimum: 1
+            vertex_count:
+              type: integer
+              minimum: 0
+
+  - name: bevel_edges
+    dcc: houdini
+    description: Bevel an explicit bounded edge group or selection pattern with a native PolyBevel SOP.
+    toolset_profiles: [mesh-ops]
+    inputs_schema:
+      type: object
+      additionalProperties: false
+      required:
+        - input_path
+        - group
+        - distance
+      properties:
+        input_path:
+          type: string
+          minLength: 1
+        group:
+          type: string
+          minLength: 1
+        distance:
+          type: number
+          exclusiveMinimum: 0
+          maximum: 1000000
+        divisions:
+          type: integer
+          minimum: 1
+          maximum: 64
+          default: 1
+    steps:
+      - tool: houdini_mesh_ops__bevel_edges
+        arguments:
+          input_path: "${input_path}"
+          group: "${group}"
+          distance: "${distance}"
+          divisions: "${divisions}"
+    output_contract:
+      type: object
+      required: [input_path, node, parameters, readback]
+      properties:
+        input_path:
+          type: string
+          minLength: 1
+        node:
+          type: object
+        parameters:
+          type: object
+        readback:
+          type: object
+          required: [verified, point_count, primitive_count, vertex_count]
+          properties:
+            verified:
+              type: boolean
+              const: true
+            point_count:
+              type: integer
+              minimum: 0
+            primitive_count:
+              type: integer
+              minimum: 1
+            vertex_count:
+              type: integer
+              minimum: 0
+
+  - name: extrude_faces
+    dcc: houdini
+    description: Append a native PolyExtrude SOP and verify cooked geometry readback.
+    toolset_profiles: [mesh-ops]
+    inputs_schema:
+      type: object
+      additionalProperties: false
+      required:
+        - input_path
+        - distance
+      properties:
+        input_path:
+          type: string
+          minLength: 1
+        distance:
+          type: number
+          minimum: -1000000
+          maximum: 1000000
+        inset:
+          type: number
+          minimum: -1000000
+          maximum: 1000000
+          default: 0.0
+    steps:
+      - tool: houdini_mesh_ops__extrude_faces
+        arguments:
+          input_path: "${input_path}"
+          distance: "${distance}"
+          inset: "${inset}"
+    output_contract:
+      type: object
+      required: [input_path, node, parameters, readback]
+      properties:
+        input_path:
+          type: string
+          minLength: 1
+        node:
+          type: object
+        parameters:
+          type: object
+        readback:
+          type: object
+          required: [verified, point_count, primitive_count, vertex_count]
+          properties:
+            verified:
+              type: boolean
+              const: true
+            point_count:
+              type: integer
+              minimum: 0
+            primitive_count:
+              type: integer
+              minimum: 1
+            vertex_count:
+              type: integer
+              minimum: 0
+
+  - name: inset
+    dcc: houdini
+    description: Inset primitives through the verified PolyExtrude SOP path.
+    toolset_profiles: [mesh-ops]
+    inputs_schema:
+      type: object
+      additionalProperties: false
+      required:
+        - input_path
+        - amount
+      properties:
+        input_path:
+          type: string
+          minLength: 1
+        amount:
+          type: number
+          minimum: -1000000
+          maximum: 1000000
+    steps:
+      - tool: houdini_mesh_ops__inset
+        arguments:
+          input_path: "${input_path}"
+          amount: "${amount}"
+    output_contract:
+      type: object
+      required: [input_path, node, parameters, readback]
+      properties:
+        input_path:
+          type: string
+          minLength: 1
+        node:
+          type: object
+        parameters:
+          type: object
+        readback:
+          type: object
+          required: [verified, point_count, primitive_count, vertex_count]
+          properties:
+            verified:
+              type: boolean
+              const: true
+            point_count:
+              type: integer
+              minimum: 0
+            primitive_count:
+              type: integer
+              minimum: 1
+            vertex_count:
+              type: integer
+              minimum: 0
+
+  - name: bridge_edges
+    dcc: houdini
+    description: Bridge two distinct edge or face groups with a native PolyBridge SOP.
+    toolset_profiles: [mesh-ops]
+    inputs_schema:
+      type: object
+      additionalProperties: false
+      required:
+        - input_path
+        - source_group
+        - destination_group
+      properties:
+        input_path:
+          type: string
+          minLength: 1
+        source_group:
+          type: string
+          minLength: 1
+        destination_group:
+          type: string
+          minLength: 1
+        divisions:
+          type: integer
+          minimum: 1
+          maximum: 64
+          default: 1
+    steps:
+      - tool: houdini_mesh_ops__bridge_edges
+        arguments:
+          input_path: "${input_path}"
+          source_group: "${source_group}"
+          destination_group: "${destination_group}"
+          divisions: "${divisions}"
+    output_contract:
+      type: object
+      required: [input_path, node, parameters, readback]
+      properties:
+        input_path:
+          type: string
+          minLength: 1
+        node:
+          type: object
+        parameters:
+          type: object
+        readback:
+          type: object
+          required: [verified, point_count, primitive_count, vertex_count]
+          properties:
+            verified:
+              type: boolean
+              const: true
+            point_count:
+              type: integer
+              minimum: 0
+            primitive_count:
+              type: integer
+              minimum: 1
+            vertex_count:
+              type: integer
+              minimum: 0
+
+  - name: boolean_op
+    dcc: houdini
+    description: Combine two distinct polygon SOP streams with a native Boolean SOP.
+    toolset_profiles: [mesh-ops]
+    inputs_schema:
+      type: object
+      additionalProperties: false
+      required:
+        - input_a
+        - input_b
+        - operation
+      properties:
+        input_a:
+          type: string
+          minLength: 1
+        input_b:
+          type: string
+          minLength: 1
+        operation:
+          type: string
+          enum: [union, intersect, subtract]
+    steps:
+      - tool: houdini_mesh_ops__boolean_op
+        arguments:
+          input_a: "${input_a}"
+          input_b: "${input_b}"
+          operation: "${operation}"
+    output_contract:
+      type: object
+      required: [inputs, node, parameters, readback]
+      properties:
+        inputs:
+          type: array
+          minItems: 2
+          maxItems: 2
+          items:
+            type: string
+            minLength: 1
+        node:
+          type: object
+        parameters:
+          type: object
+        readback:
+          type: object
+          required: [verified, point_count, primitive_count, vertex_count]
+          properties:
+            verified:
+              type: boolean
+              const: true
+            point_count:
+              type: integer
+              minimum: 0
+            primitive_count:
+              type: integer
+              minimum: 1
+            vertex_count:
+              type: integer
+              minimum: 0
+
+  - name: add_edge_loop
+    dcc: houdini
+    description: Apply a bounded PolySplit location string and verify cooked topology.
+    toolset_profiles: [mesh-ops]
+    inputs_schema:
+      type: object
+      additionalProperties: false
+      required:
+        - input_path
+        - split_locations
+      properties:
+        input_path:
+          type: string
+          minLength: 1
+        split_locations:
+          type: string
+          minLength: 1
+          maxLength: 4096
+    steps:
+      - tool: houdini_mesh_ops__add_edge_loop
+        arguments:
+          input_path: "${input_path}"
+          split_locations: "${split_locations}"
+    output_contract:
+      type: object
+      required: [input_path, node, parameters, readback]
+      properties:
+        input_path:
+          type: string
+          minLength: 1
+        node:
+          type: object
+        parameters:
+          type: object
+        readback:
+          type: object
+          required: [verified, point_count, primitive_count, vertex_count]
+          properties:
+            verified:
+              type: boolean
+              const: true
+            point_count:
+              type: integer
+              minimum: 0
+            primitive_count:
+              type: integer
+              minimum: 1
+            vertex_count:
+              type: integer
+              minimum: 0
+
+  - name: mirror
+    dcc: houdini
+    description: Mirror a polygon SOP across an explicit plane with parameter and cooked geometry readback.
+    toolset_profiles: [mesh-ops]
+    inputs_schema:
+      type: object
+      additionalProperties: false
+      required:
+        - input_path
+      properties:
+        input_path:
+          type: string
+          minLength: 1
+        origin:
+          type: array
+          minItems: 3
+          maxItems: 3
+          items:
+            type: number
+            minimum: -1000000
+            maximum: 1000000
+          default: [0.0, 0.0, 0.0]
+        direction:
+          type: array
+          minItems: 3
+          maxItems: 3
+          items:
+            type: number
+            minimum: -1000000
+            maximum: 1000000
+          default: [1.0, 0.0, 0.0]
+    steps:
+      - tool: houdini_mesh_ops__mirror
+        arguments:
+          input_path: "${input_path}"
+          origin: "${origin}"
+          direction: "${direction}"
+    output_contract:
+      type: object
+      required: [input_path, node, parameters, readback]
+      properties:
+        input_path:
+          type: string
+          minLength: 1
+        node:
+          type: object
+        parameters:
+          type: object
+        readback:
+          type: object
+          required: [verified, point_count, primitive_count, vertex_count]
+          properties:
+            verified:
+              type: boolean
+              const: true
+            point_count:
+              type: integer
+              minimum: 0
+            primitive_count:
+              type: integer
+              minimum: 1
+            vertex_count:
+              type: integer
+              minimum: 0
+
+  - name: radial_array
+    dcc: houdini
+    description: Create a bounded radial point ring, orient points, and instance an input SOP via Copy to Points.
+    toolset_profiles: [mesh-ops]
+    inputs_schema:
+      type: object
+      additionalProperties: false
+      required:
+        - input_path
+        - count
+        - radius
+      properties:
+        input_path:
+          type: string
+          minLength: 1
+        count:
+          type: integer
+          minimum: 2
+          maximum: 128
+        radius:
+          type: number
+          exclusiveMinimum: 0
+          maximum: 1000000
+        axis:
+          type: string
+          enum: [x, y, z]
+          default: y
+        start_angle_degrees:
+          type: number
+          minimum: -360000
+          maximum: 360000
+          default: 0
+        direction_mode:
+          type: string
+          enum: [radial, tangent]
+          default: radial
+        source_forward:
+          type: string
+          enum: ["+x", "-x", "+y", "-y", "+z", "-z"]
+          default: "+x"
+    steps:
+      - tool: houdini_mesh_ops__array_instances
+        arguments:
+          input_path: "${input_path}"
+          count: "${count}"
+          radius: "${radius}"
+          axis: "${axis}"
+          start_angle_degrees: "${start_angle_degrees}"
+          direction_mode: "${direction_mode}"
+          source_forward: "${source_forward}"
+    output_contract:
+      type: object
+      required: [input_path, node, points_node, orientation_node, parameters, readback]
+      properties:
+        input_path:
+          type: string
+          minLength: 1
+        node:
+          type: object
+        points_node:
+          type: object
+        orientation_node:
+          type: object
+        parameters:
+          type: object
+        readback:
+          type: object
+          required: [verified, point_count, primitive_count, vertex_count]
+          properties:
+            verified:
+              type: boolean
+              const: true
+            point_count:
+              type: integer
+              minimum: 0
+            primitive_count:
+              type: integer
+              minimum: 1
+            vertex_count:
+              type: integer
+              minimum: 0
+
+  - name: auto_uv
+    dcc: houdini
+    description: Generate vertex UVs with a native UV Unwrap SOP and verify the requested UV attribute exists.
+    toolset_profiles: [mesh-ops]
+    inputs_schema:
+      type: object
+      additionalProperties: false
+      required:
+        - input_path
+      properties:
+        input_path:
+          type: string
+          minLength: 1
+        uv_attribute:
+          type: string
+          pattern: "^[A-Za-z_][A-Za-z0-9_]*$"
+          default: uv
+    steps:
+      - tool: houdini_mesh_ops__auto_uv
+        arguments:
+          input_path: "${input_path}"
+          uv_attribute: "${uv_attribute}"
+    output_contract:
+      type: object
+      required: [input_path, node, parameters, readback]
+      properties:
+        input_path:
+          type: string
+          minLength: 1
+        node:
+          type: object
+        parameters:
+          type: object
+        readback:
+          type: object
+          required: [verified, point_count, primitive_count, vertex_count, uv_attribute]
+          properties:
+            verified:
+              type: boolean
+              const: true
+            point_count:
+              type: integer
+              minimum: 0
+            primitive_count:
+              type: integer
+              minimum: 1
+            vertex_count:
+              type: integer
+              minimum: 0
+            uv_attribute:
+              type: string
+              minLength: 1
+
+  - name: uv_project
+    dcc: houdini
+    description: Project vertex UVs with a native UV Project SOP and verify the requested UV attribute exists.
+    toolset_profiles: [mesh-ops]
+    inputs_schema:
+      type: object
+      additionalProperties: false
+      required:
+        - input_path
+      properties:
+        input_path:
+          type: string
+          minLength: 1
+        projection:
+          type: string
+          enum: [planar, cylindrical, spherical]
+          default: planar
+        uv_attribute:
+          type: string
+          pattern: "^[A-Za-z_][A-Za-z0-9_]*$"
+          default: uv
+    steps:
+      - tool: houdini_mesh_ops__uv_project
+        arguments:
+          input_path: "${input_path}"
+          projection: "${projection}"
+          uv_attribute: "${uv_attribute}"
+    output_contract:
+      type: object
+      required: [input_path, node, parameters, readback]
+      properties:
+        input_path:
+          type: string
+          minLength: 1
+        node:
+          type: object
+        parameters:
+          type: object
+        readback:
+          type: object
+          required: [verified, point_count, primitive_count, vertex_count, uv_attribute]
+          properties:
+            verified:
+              type: boolean
+              const: true
+            point_count:
+              type: integer
+              minimum: 0
+            primitive_count:
+              type: integer
+              minimum: 1
+            vertex_count:
+              type: integer
+              minimum: 0
+            uv_attribute:
+              type: string
+              minLength: 1
+
+  - name: combine_meshes
+    dcc: houdini
+    description: Join two or more upstream SOP streams with a native Merge SOP.
+    toolset_profiles: [mesh-ops]
+    inputs_schema:
+      type: object
+      additionalProperties: false
+      required:
+        - input_paths
+      properties:
+        input_paths:
+          type: array
+          minItems: 2
+          items:
+            type: string
+            minLength: 1
+    steps:
+      - tool: houdini_mesh_ops__merge_geometry
+        arguments:
+          input_paths: "${input_paths}"
+    output_contract:
+      type: object
+      required: [input_paths, node, input_count]
+      properties:
+        input_paths:
+          type: array
+          minItems: 2
+          items:
+            type: string
+            minLength: 1
+        node:
+          type: object
+        input_count:
+          type: integer
+          minimum: 2
+
+  - name: triangulate_mesh
+    dcc: houdini
+    description: Convex-triangulate polygons with a native Divide SOP.
+    toolset_profiles: [mesh-ops]
+    inputs_schema:
+      type: object
+      additionalProperties: false
+      required:
+        - input_path
+      properties:
+        input_path:
+          type: string
+          minLength: 1
+    steps:
+      - tool: houdini_mesh_ops__triangulate_geometry
+        arguments:
+          input_path: "${input_path}"
+    output_contract:
+      type: object
+      required: [input_path, node]
+      properties:
+        input_path:
+          type: string
+          minLength: 1
+        node:
+          type: object
