@@ -18,6 +18,7 @@ metadata:
     search-hint: "typed houdini model loft lathe extrude bevel inset bridge boolean edge loop radial array mirror uv"
     tools: tools.yaml
     groups: groups.yaml
+    recipes: references/RECIPES.yaml
 ---
 
 # houdini-mesh-ops
@@ -54,3 +55,15 @@ Use `houdini-object-ops.set_pivot` for OBJ pivots and
 `houdini-materials.assign_material` for material ownership. Houdini's procedural
 SOP graph has no safe one-to-one `delete_history` operation; use the existing
 explicit node-lock/export tools when a baked boundary is actually intended.
+
+## Modeling recipes
+
+The sibling `references/RECIPES.yaml` publishes structured Houdini modeling
+plans through Core's `recipes__list`, `recipes__get`, `recipes__search`,
+`recipes__validate`, and `recipes__apply` tools. Every step routes strictly to
+a concrete tool published in `tools.yaml` with inputs aligned to that tool's
+schema. Core returns the plan verbatim without substituting `${param}`
+placeholders or applying defaults, so callers materialize each placeholder
+from the validated inputs (falling back to the schema `default`) before
+dispatching the step and checking the observed receipt against
+`output_contract`.
