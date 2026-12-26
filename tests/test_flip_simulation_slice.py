@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import importlib.util
+import json
+import os
 import sys
 from pathlib import Path
 from types import SimpleNamespace
@@ -13,7 +15,7 @@ from domain_graph_fakes import Node, Parm
 from skill_error_assertions import skill_error_detail
 from skill_loader import skill_script_import_context
 
-from dcc_mcp_houdini import _isolated_jobs, _simulation_jobs
+from dcc_mcp_houdini import _isolated_jobs, _simulation_jobs, _simulation_worker
 
 _SIM_ROOT = Path(__file__).parents[1] / "src" / "dcc_mcp_houdini" / "skills" / "houdini-simulation"
 
@@ -105,6 +107,9 @@ class _FlipNode(Node):
 
     def setDisplayFlag(self, value):
         self.display_flag = bool(value)
+
+    def isDisplayFlagSet(self):
+        return self.display_flag
 
     def createNode(self, node_type, node_name=None):
         if self.reject_create:
@@ -539,3 +544,378 @@ def test_setup_flip_simulation_rejects_invalid_bounds_and_non_sop(tmp_path):
 def test_setup_flip_simulation_skill_entry_sanity():
     mod = _load("setup_flip_simulation.py")
     assert callable(mod.main)
+
+
+# --- Regression tests for PR #403 review findings ---
+
+
+def test_frame_range_rejects_huge_range_without_allocating():
+    for huge in ([1, 10**9], [1, 10**9, 2], [0, 10**12]):
+        with pytest.raises(ValueError, match="maximum allowed"):
+            _simulation_jobs.validate_frame_range(huge)
+
+
+@pytest.mark.parametrize(
+    "pattern",
+    [
+        "cache/flip.$FSTART.bgeo.sc",
+        "cache/flip.$FEND.bgeo.sc",
+        "cache/flip.$FOO.bgeo.sc",
+        "cache/flip.$F5.bgeo.sc",
+        "cache/flip.$F04.bgeo.sc",
+        "cache/flip.$F1.bgeo.sc",
+        "cache/flip_$F_test.bgeo.sc",
+    ],
+)
+def test_output_pattern_rejects_variable_prefixes_and_unsupported_padding(pattern):
+    with pytest.raises(ValueError, match="frame token"):
+        _simulation_jobs.validate_output_pattern(pattern, 3)
+    assert _simulation_jobs.expand_frame_path(pattern, 7) == pattern
+
+
+def test_houdini_path_var_expansion_and_missing_hou_error(tmp_path):
+    hip_dir = tmp_path / "hip_root"
+    job_dir = tmp_path / "job_root"
+    (hip_dir / "cache").mkdir(parents=True)
+    (job_dir / "cache").mkdir(parents=True)
+    for frame in (1, 2):
+        (hip_dir / "cache" / "flip.{:04d}.bgeo.sc".format(frame)).write_bytes(b"bgeo" * 4)
+        (job_dir / "cache" / "sim.{:04d}.bgeo.sc".format(frame)).write_bytes(b"bgeo" * 4)
+
+    def _expand(text, frame):
+        expanded = text.replace("$HIP", str(hip_dir)).replace("$JOB", str(job_dir))
+        return _simulation_jobs.expand_frame_path(expanded, int(frame))
+
+    _, _, _, hou = _flip_scene()
+    hou.text = SimpleNamespace(expandStringAtFrame=_expand)
+
+    for pattern, root in (("$HIP/cache/flip.$F4.bgeo.sc", hip_dir), ("$JOB/cache/sim.$F4.bgeo.sc", job_dir)):
+        res = _simulation_jobs.verify_cache_files(pattern, [1, 2], hou=hou, inspect_geometry=False)
+        assert res["files_valid"] is True
+        assert res["output_file_pattern"] == pattern
+        assert res["matched_frames"][0]["path"].startswith(str(root).replace("\\", "/"))
+
+        # Without hou.text.expandStringAtFrame, unexpanded $HIP/$JOB must fail explicitly.
+        with pytest.raises(ValueError, match=r"\$HIP/\$JOB"):
+            _simulation_jobs.verify_cache_files(pattern, [1, 2], hou=None, inspect_geometry=False)
+
+    # inspect_simulation_cache with inspect_geometry=False must still expand $HIP when hou is available.
+    mod = _load("inspect_simulation_cache.py")
+    with patch.dict(sys.modules, {"hou": hou}):
+        ok = mod.inspect_simulation_cache("$HIP/cache/flip.$F4.bgeo.sc", [1, 2], inspect_geometry=False)
+    assert ok["success"], ok
+    assert ok["context"]["files_valid"] is True
+    assert ok["context"]["simulation_verified"] is False
+
+
+def test_execute_filecache_sync_validates_type_and_options_before_cook(tmp_path):
+    _, geo, sphere, hou = _flip_scene()
+    fc = geo.createNode("filecache", "filecache1")
+    pattern = str(tmp_path / "flip.$F4.bgeo.sc").replace("\\", "/")
+
+    # Non-filecache SOP rejected.
+    with pytest.raises(ValueError, match="expected 'filecache'"):
+        _simulation_jobs.execute_filecache_sync(hou, sphere.path(), [1, 2], output_pattern=pattern)
+    # Non-SOP node rejected.
+    with pytest.raises(ValueError, match="SOP filecache"):
+        _simulation_jobs.execute_filecache_sync(hou, geo.path(), [1, 2], output_pattern=pattern)
+    # Invalid inspection options fail BEFORE triggering cache execution.
+    with pytest.raises(ValueError, match="inspect_geometry"):
+        _simulation_jobs.execute_filecache_sync(hou, fc.path(), [1, 2], output_pattern=pattern, inspect_geometry="yes")
+    with pytest.raises(ValueError, match="max_sample_frames"):
+        _simulation_jobs.execute_filecache_sync(hou, fc.path(), [1, 2], output_pattern=pattern, max_sample_frames=0)
+    assert fc.parm("execute").pressed == 0
+
+
+def test_execute_filecache_sync_rejects_stale_unchanged_cache_files(tmp_path):
+    _, geo, _, hou = _flip_scene()
+    fc = geo.createNode("filecache", "filecache1")
+    pattern = str(tmp_path / "flip.$F4.bgeo.sc").replace("\\", "/")
+    for frame in (1, 2):
+        fp = tmp_path / "flip.{:04d}.bgeo.sc".format(frame)
+        fp.write_bytes(b"stale" * 4)
+        _FakeGeometry.registry[str(fp).replace("\\", "/")] = {
+            "points": 100,
+            "prims": 0,
+            "bbox": ((0.0, 0.0, 0.0), (1.0, 1.0, 1.0)),
+        }
+    # on_execute leaves pre-existing files untouched.
+    fc.on_execute = lambda node: None
+    res = _simulation_jobs.execute_filecache_sync(hou, fc.path(), [1, 2], output_pattern=pattern)
+    assert res["simulation_verified"] is False
+    assert res["verification"]["files_valid"] is False
+    assert len(res["verification"]["stale_frames"]) == 2
+
+    # When the cook actually rewrites the files with fresh content/mtime, verification passes.
+    def _rewrite(node):
+        for frame in (1, 2):
+            fp = tmp_path / "flip.{:04d}.bgeo.sc".format(frame)
+            fp.write_bytes(b"fresh_data" * 5)
+            os.utime(fp, (fp.stat().st_atime + 2, fp.stat().st_mtime + 2))
+
+    fc.on_execute = _rewrite
+    res_fresh = _simulation_jobs.execute_filecache_sync(hou, fc.path(), [1, 2], output_pattern=pattern)
+    assert res_fresh["simulation_verified"] is True
+    assert res_fresh["verification"]["stale_frames"] == []
+
+
+def test_launch_simulation_job_cleans_orphan_dir_and_records_source_hip(tmp_path):
+    _, geo, _, hou = _flip_scene(is_ui=False)
+    fc = geo.createNode("filecache", "filecache1")
+    pattern = str(tmp_path / "flip.$F4.bgeo.sc").replace("\\", "/")
+    saved_hip = tmp_path / "scene.hip"
+    saved_hip.write_bytes(b"hip")
+    hou.hipFile.path = lambda: str(saved_hip)
+
+    # Reject non-filecache node in launch_simulation_job too.
+    with pytest.raises(ValueError, match="SOP filecache"):
+        _simulation_jobs.launch_simulation_job(hou, geo.path(), [1, 2], output_pattern=pattern)
+
+    # Orphan queued job dir removed when _save_owned_hip_snapshot raises.
+    job_dir_saved = tmp_path / "job_saved_fail"
+    job_dir_saved.mkdir()
+    status_saved = job_dir_saved / "status.json"
+    status_saved.write_text("{}", encoding="utf-8")
+    with patch.object(_simulation_jobs._rop_jobs, "_hython_executable", return_value=Path("hython")), patch.object(
+        _isolated_jobs, "create_job", return_value=({"job_id": "c" * 32, "state": "queued"}, status_saved)
+    ), patch.object(_simulation_jobs._rop_jobs, "_save_owned_hip_snapshot", side_effect=ValueError("backup failed")):
+        with pytest.raises(ValueError, match="backup failed"):
+            _simulation_jobs.launch_simulation_job(hou, fc.path(), [1, 2], output_pattern=pattern)
+    assert not job_dir_saved.exists()
+
+    # Orphan queued job dir removed when unsaved hipFile.save raises.
+    hou.hipFile.path = lambda: "untitled.hip"
+    hou.hipFile.save = lambda file_name, save_to_recent_files=False: (_ for _ in ()).throw(RuntimeError("disk full"))
+    job_dir_unsaved = tmp_path / "job_unsaved_fail"
+    job_dir_unsaved.mkdir()
+    status_unsaved = job_dir_unsaved / "status.json"
+    status_unsaved.write_text("{}", encoding="utf-8")
+    with patch.object(_simulation_jobs._rop_jobs, "_hython_executable", return_value=Path("hython")), patch.object(
+        _isolated_jobs, "create_job", return_value=({"job_id": "d" * 32, "state": "queued"}, status_unsaved)
+    ):
+        with pytest.raises(RuntimeError, match="disk full"):
+            _simulation_jobs.launch_simulation_job(hou, fc.path(), [1, 2], output_pattern=pattern)
+    assert not job_dir_unsaved.exists()
+
+    # Successful headless launch stores source_hip_path alongside hip_path snapshot.
+    hou.hipFile.path = lambda: str(saved_hip)
+    job_dir_ok = tmp_path / "job_ok"
+    job_dir_ok.mkdir()
+    status_ok = job_dir_ok / "status.json"
+    snap_ok = job_dir_ok / "snapshot.hip"
+    snap_ok.write_bytes(b"hip")
+    written = {}
+
+    def _capture_status(path, data):
+        written.update(data)
+
+    with patch.object(_simulation_jobs._rop_jobs, "_hython_executable", return_value=Path("hython")), patch.object(
+        _isolated_jobs, "create_job", return_value=({"job_id": "e" * 32, "state": "queued"}, status_ok)
+    ), patch.object(_simulation_jobs._rop_jobs, "_save_owned_hip_snapshot", return_value=snap_ok), patch.object(
+        _isolated_jobs, "_read_status", return_value={"job_id": "e" * 32, "state": "queued"}
+    ), patch.object(_isolated_jobs, "write_status", side_effect=_capture_status), patch.object(
+        _isolated_jobs, "launch_job", return_value={"job_id": "e" * 32, "state": "queued", "pid": 99}
+    ):
+        _simulation_jobs.launch_simulation_job(hou, fc.path(), [1, 2], output_pattern=pattern)
+    assert written["hip_path"] == str(snap_ok)
+    assert written["source_hip_path"] == str(saved_hip)
+
+
+def _run_worker(tmp_path, hou, status_payload):
+    job_dir = tmp_path / "worker_job_{}".format(status_payload["job_id"])
+    job_dir.mkdir(parents=True, exist_ok=True)
+    snap = job_dir / "snapshot.hip"
+    snap.write_bytes(b"hip")
+    status_path = job_dir / "status.json"
+    payload = dict(status_payload, hip_path=str(snap))
+    status_path.write_text(json.dumps(payload), encoding="utf-8")
+    with patch.dict(sys.modules, {"hou": hou}), patch.object(sys, "argv", ["_simulation_worker.py", str(status_path)]):
+        _simulation_worker.main()
+    return json.loads(status_path.read_text(encoding="utf-8")), snap
+
+
+def test_simulation_worker_completed_files_only_and_cleanup(tmp_path):
+    _, geo, _, hou = _flip_scene(is_ui=False)
+    fc = geo.createNode("filecache", "filecache1")
+    source_hip = str(tmp_path / "orig.hip")
+    loaded = []
+    renamed = []
+    hou.hipFile.load = lambda path, suppress_save_prompt=True, ignore_load_warnings=True: loaded.append(path)
+    hou.hipFile.setName = lambda name: renamed.append(name)
+
+    pattern = str(tmp_path / "out" / "flip.$F4.bgeo.sc").replace("\\", "/")
+
+    def _write_cache(node):
+        start = int(node.parm("f1").eval())
+        end = int(node.parm("f2").eval())
+        for frame in range(start, end + 1):
+            fp = tmp_path / "out" / "flip.{:04d}.bgeo.sc".format(frame)
+            fp.write_bytes(b"bgeo" * 10)
+            _FakeGeometry.registry[str(fp).replace("\\", "/")] = {
+                "points": 42,
+                "prims": 0,
+                "bbox": ((0.0, 0.0, 0.0), (1.0, 1.0, 1.0)),
+            }
+
+    fc.on_execute = _write_cache
+
+    # 1. inspect_geometry=True -> completed, simulation_verified=True, source_hip_path restored, snapshot removed.
+    st_ok, snap_ok = _run_worker(
+        tmp_path,
+        hou,
+        {
+            "job_id": "1" * 32,
+            "cache_node_path": fc.path(),
+            "frame_range": [1, 2],
+            "output_file_pattern": pattern,
+            "inspect_geometry": True,
+            "hip_snapshot_owned": True,
+            "source_hip_path": source_hip,
+        },
+    )
+    assert st_ok["state"] == "completed"
+    assert st_ok["simulation_verified"] is True
+    assert loaded == [str(snap_ok)]
+    assert renamed == [source_hip]
+    assert not snap_ok.exists()
+
+    # 2. inspect_geometry=False with valid files -> completed, simulation_verified=False, snapshot removed.
+    renamed.clear()
+    fc.on_execute = lambda node: [
+        (tmp_path / "out" / "flip.{:04d}.bgeo.sc".format(f)).write_bytes(b"bgeo_new" * 10)
+        and os.utime(
+            tmp_path / "out" / "flip.{:04d}.bgeo.sc".format(f),
+            (
+                (tmp_path / "out" / "flip.{:04d}.bgeo.sc".format(f)).stat().st_atime + 2,
+                (tmp_path / "out" / "flip.{:04d}.bgeo.sc".format(f)).stat().st_mtime + 2,
+            ),
+        )
+        for f in (1, 2)
+    ]
+    st_files_only, snap_fo = _run_worker(
+        tmp_path,
+        hou,
+        {
+            "job_id": "2" * 32,
+            "cache_node_path": fc.path(),
+            "frame_range": [1, 2],
+            "output_file_pattern": pattern,
+            "inspect_geometry": False,
+            "hip_snapshot_owned": True,
+            "source_hip_path": source_hip,
+        },
+    )
+    assert st_files_only["state"] == "completed"
+    assert st_files_only["simulation_verified"] is False
+    assert st_files_only["verification"]["files_valid"] is True
+    assert st_files_only["verification"]["geometry_inspected"] is False
+    assert not snap_fo.exists()
+
+    # 3. inspect_geometry=False with stale/unchanged files -> failed, snapshot removed.
+    fc.on_execute = lambda node: None
+    st_stale, snap_stale = _run_worker(
+        tmp_path,
+        hou,
+        {
+            "job_id": "3" * 32,
+            "cache_node_path": fc.path(),
+            "frame_range": [1, 2],
+            "output_file_pattern": pattern,
+            "inspect_geometry": False,
+            "hip_snapshot_owned": True,
+            "source_hip_path": source_hip,
+        },
+    )
+    assert st_stale["state"] == "failed"
+    assert "stale=2" in st_stale["error"]
+    assert not snap_stale.exists()
+
+    # 4. Exception during hipFile.load -> failed with traceback, snapshot still removed.
+    def _boom(*args, **kwargs):
+        raise RuntimeError("corrupt hip")
+
+    hou.hipFile.load = _boom
+    st_err, snap_err = _run_worker(
+        tmp_path,
+        hou,
+        {
+            "job_id": "4" * 32,
+            "cache_node_path": fc.path(),
+            "frame_range": [1, 2],
+            "output_file_pattern": pattern,
+            "inspect_geometry": True,
+            "hip_snapshot_owned": True,
+            "source_hip_path": source_hip,
+        },
+    )
+    assert st_err["state"] == "failed"
+    assert "corrupt hip" in st_err["error"]
+    assert "traceback" in st_err
+    assert not snap_err.exists()
+
+
+def test_setup_flip_simulation_rejects_source_and_emission_collisions(tmp_path):
+    root, _, _, hou = _flip_scene()
+    out_geo = root.createNode("geo", "flip_output1")
+    src_merge = out_geo.createNode("object_merge", "source_merge1")
+    flip_src = out_geo.createNode("flipsource", "flipsource1")
+    dop_imp = out_geo.createNode("dopimport", "dopimport1")
+    fc = out_geo.createNode("filecache", "filecache1")
+    other_sop = out_geo.createNode("sphere", "other_sphere")
+    pattern = str(tmp_path / "flip.$F4.bgeo.sc")
+    mod = _load("setup_flip_simulation.py")
+
+    with patch.dict(sys.modules, {"hou": hou}):
+        for colliding in (src_merge, flip_src, dop_imp, fc):
+            res = mod.setup_flip_simulation(colliding.path(), pattern, [1, 2])
+            assert not res["success"], colliding.path()
+            assert "collides" in skill_error_detail(res)
+        for colliding in (dop_imp, fc):
+            res = mod.setup_flip_simulation(other_sop.path(), pattern, [1, 2], emission_sop_path=colliding.path())
+            assert not res["success"], colliding.path()
+            assert "collides" in skill_error_detail(res)
+    # No dopnet created and source_merge1 was not mutated.
+    assert root.node("flip_dop1") is None
+    assert src_merge.parm("objpath1").eval() == ""
+
+
+def test_setup_flip_simulation_reused_node_prevalidation_and_rollback(tmp_path):
+    root, _, sphere, hou = _flip_scene()
+    dopnet = root.createNode("dopnet", "flip_dop1")
+    old_water = dopnet.createNode("flipobject", "old_water")
+    solver = dopnet.createNode("flipsolver", "flipsolver1")
+    solver.setInput(0, old_water)
+    vol_src = dopnet.createNode("volumesource", "source1")
+    vol_src.parm("initialize").set("sourcing", follow_parm_reference=False)
+    vol_src.parm("soppath").set("/obj/old_emission", follow_parm_reference=False)
+    out_dop = dopnet.createNode("output", "output1")
+    out_dop.setDisplayFlag(False)
+    out_geo = root.createNode("geo", "flip_output1")
+    bad_fc = out_geo.createNode("null", "filecache1")  # wrong node type!
+    pattern = str(tmp_path / "flip.$F4.bgeo.sc")
+    mod = _load("setup_flip_simulation.py")
+
+    # 1. Prevalidation rejects incompatible filecache1 before creating water or rewiring solver.
+    with patch.dict(sys.modules, {"hou": hou}):
+        res_pre = mod.setup_flip_simulation(sphere.path(), pattern, [1, 2])
+    assert not res_pre["success"]
+    assert dopnet.node("water") is None
+    assert {c.inputIndex(): c.inputItem().path() for c in solver.inputConnections()} == {0: old_water.path()}
+    assert out_dop.isDisplayFlagSet() is False
+    assert vol_src.parm("initialize").eval() == "sourcing"
+    assert vol_src.parm("soppath").eval() == "/obj/old_emission"
+
+    # 2. Mid-setup failure after rewiring solver/volumesource/display flag rolls back ALL reused state.
+    bad_fc.destroy()
+    fc = out_geo.createNode("filecache", "filecache1")
+    fc.setDisplayFlag(False)
+    fc.parm("file").fail_next_set = True
+    with patch.dict(sys.modules, {"hou": hou}):
+        res_mid = mod.setup_flip_simulation(sphere.path(), pattern, [1, 2])
+    assert not res_mid["success"]
+    assert dopnet.node("water") is None
+    assert {c.inputIndex(): c.inputItem().path() for c in solver.inputConnections()} == {0: old_water.path()}
+    assert out_dop.isDisplayFlagSet() is False
+    assert fc.isDisplayFlagSet() is False
+    assert vol_src.parm("initialize").eval() == "sourcing"
+    assert vol_src.parm("soppath").eval() == "/obj/old_emission"

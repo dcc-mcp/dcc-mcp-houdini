@@ -17,7 +17,7 @@ def inspect_simulation_cache(
 ) -> dict:
     try:
         hou = None
-        if inspect_geometry:
+        if inspect_geometry or _simulation_jobs.has_houdini_path_var(output_file_pattern):
             try:
                 import hou as _hou  # noqa: PLC0415
 

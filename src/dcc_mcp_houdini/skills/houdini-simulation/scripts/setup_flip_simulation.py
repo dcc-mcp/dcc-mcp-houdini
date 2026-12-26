@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import math
-from contextlib import ExitStack
+from contextlib import ExitStack, contextmanager
 from typing import Any, Dict, Optional, Sequence
 
 from dcc_mcp_core.skill import skill_entry, skill_exception, skill_success
@@ -19,6 +19,8 @@ from dcc_mcp_houdini._domain_graph import (
     validate_parameters,
 )
 from dcc_mcp_houdini._simulation_jobs import (
+    _restore_parms,
+    _snapshot_parm,
     apply_filecache_config,
     check_houdini_version,
     validate_frame_range,
@@ -47,21 +49,72 @@ def _vector3(value: Any, label: str, positive: bool = False) -> tuple:
     return tuple(result)
 
 
-def _ensure_child(stack: ExitStack, parent: Any, node_type: str, name: str, expected_base: str) -> tuple:
+def _norm_path(path: str) -> str:
+    stripped = path.rstrip("/")
+    return stripped or "/"
+
+
+def _check_existing_child(parent: Any, name: str, expected_base: str) -> Optional[Any]:
     existing = parent.node(name)
-    if existing is None:
-        node = stack.enter_context(owned_node(parent, node_type, name))
-        return node, True
-    if base_node_type(existing.type().name()) != expected_base:
+    if existing is not None and base_node_type(existing.type().name()) != expected_base:
         raise ValueError(
             "Existing node {} has type '{}'; expected '{}'".format(
                 existing.path(), existing.type().name(), expected_base
             )
         )
+    return existing
+
+
+@contextmanager
+def _input_rollback(node: Any):
+    """Restore a reused node's input connections if setup fails later."""
+    original = [(conn.inputIndex(), conn.inputItem(), conn.inputItemOutputIndex()) for conn in node.inputConnections()]
+    try:
+        yield
+    except BaseException:
+        current_indices = {conn.inputIndex() for conn in node.inputConnections()}
+        original_indices = {idx for idx, _, _ in original}
+        for idx in current_indices - original_indices:
+            node.setInput(idx, None)
+        for idx, item, out_idx in original:
+            try:
+                node.setInput(idx, item, out_idx)
+            except TypeError:
+                node.setInput(idx, item)
+        raise
+
+
+@contextmanager
+def _display_flag_rollback(node: Any):
+    """Restore a reused node's display flag if setup fails later."""
+    if not hasattr(node, "setDisplayFlag"):
+        yield
+        return
+    previous = None
+    if hasattr(node, "isDisplayFlagSet"):
+        try:
+            previous = bool(node.isDisplayFlagSet())
+        except Exception:  # noqa: BLE001
+            previous = None
+    try:
+        yield
+    except BaseException:
+        if previous is not None:
+            node.setDisplayFlag(previous)
+        raise
+
+
+def _ensure_child(stack: ExitStack, parent: Any, node_type: str, name: str, expected_base: str) -> tuple:
+    existing = _check_existing_child(parent, name, expected_base)
+    if existing is None:
+        node = stack.enter_context(owned_node(parent, node_type, name))
+        return node, True
+    stack.enter_context(_input_rollback(existing))
+    stack.enter_context(_display_flag_rollback(existing))
     return existing, False
 
 
-def _configure_volumesource(node: Any, emission_sop_path: str) -> Dict[str, Any]:
+def _validate_volumesource(node: Any) -> tuple:
     init_parm = node.parm("initialize")
     if init_parm is None:
         raise ValueError("volumesource node {} does not expose 'initialize' parameter".format(node.path()))
@@ -75,17 +128,99 @@ def _configure_volumesource(node: Any, emission_sop_path: str) -> Dict[str, Any]
         raise ValueError(
             "volumesource node {} does not support 'sourceflip' initialization on this build".format(node.path())
         )
-    init_parm.set("sourceflip", follow_parm_reference=False)
-    if hasattr(init_parm, "pressButton"):
-        init_parm.pressButton()
     sop_parm = node.parm("soppath")
     if sop_parm is None:
         raise ValueError("volumesource node {} does not expose 'soppath' parameter".format(node.path()))
-    sop_parm.set(emission_sop_path, follow_parm_reference=False)
-    return {
-        "initialize": str(init_parm.evalAsString()) if hasattr(init_parm, "evalAsString") else str(init_parm.eval()),
-        "soppath": str(sop_parm.unexpandedString()) if hasattr(sop_parm, "unexpandedString") else str(sop_parm.eval()),
+    return init_parm, sop_parm
+
+
+@contextmanager
+def _configure_volumesource(node: Any, emission_sop_path: str):
+    init_parm, sop_parm = _validate_volumesource(node)
+    snapshots = [_snapshot_parm(init_parm), _snapshot_parm(sop_parm)]
+    try:
+        current_init = str(init_parm.evalAsString()) if hasattr(init_parm, "evalAsString") else str(init_parm.eval())
+        init_parm.set("sourceflip", follow_parm_reference=False)
+        if current_init != "sourceflip" and hasattr(init_parm, "pressButton"):
+            init_parm.pressButton()
+        sop_parm.set(emission_sop_path, follow_parm_reference=False)
+        yield {
+            "initialize": str(init_parm.evalAsString())
+            if hasattr(init_parm, "evalAsString")
+            else str(init_parm.eval()),
+            "soppath": str(sop_parm.unexpandedString())
+            if hasattr(sop_parm, "unexpandedString")
+            else str(sop_parm.eval()),
+        }
+    except BaseException:
+        _restore_parms(snapshots)
+        raise
+
+
+def _check_source_collisions(
+    parent: Any,
+    output_geo_name: str,
+    source_sop_path: str,
+    emission_sop_path: Optional[str],
+) -> None:
+    out_geo_path = _norm_path(parent.path()).rstrip("/") + "/" + output_geo_name
+    writable_source = {
+        _norm_path(out_geo_path + "/dopimport1"),
+        _norm_path(out_geo_path + "/filecache1"),
     }
+    writable_emission = set(writable_source)
+    if emission_sop_path is None:
+        writable_source.add(_norm_path(out_geo_path + "/source_merge1"))
+        writable_source.add(_norm_path(out_geo_path + "/flipsource1"))
+    norm_source = _norm_path(source_sop_path)
+    if norm_source == _norm_path(out_geo_path) or norm_source in writable_source:
+        raise ValueError(
+            "source_sop_path ({}) collides with a writable node inside output geo {}".format(
+                source_sop_path, out_geo_path
+            )
+        )
+    if emission_sop_path is not None:
+        norm_emission = _norm_path(emission_sop_path)
+        if norm_emission == _norm_path(out_geo_path) or norm_emission in writable_emission:
+            raise ValueError(
+                "emission_sop_path ({}) collides with a writable node inside output geo {}".format(
+                    emission_sop_path, out_geo_path
+                )
+            )
+
+
+def _prevalidate_existing_nodes(
+    parent: Any,
+    network_name: str,
+    object_name: str,
+    solver_name: str,
+    volume_source_name: str,
+    output_geo_name: str,
+    include_gravity: bool,
+    auto_emission: bool,
+) -> None:
+    existing_dop = _check_existing_child(parent, network_name, "dopnet")
+    if existing_dop is not None:
+        require_category(existing_dop, "Dop", children=True)
+        _check_existing_child(existing_dop, object_name, "flipobject")
+        _check_existing_child(existing_dop, solver_name, "flipsolver")
+        existing_vol_src = _check_existing_child(existing_dop, volume_source_name, "volumesource")
+        if existing_vol_src is not None:
+            _validate_volumesource(existing_vol_src)
+        _check_existing_child(existing_dop, "output1", "output")
+        if include_gravity:
+            _check_existing_child(existing_dop, "gravity1", "gravity")
+
+    existing_out_geo = _check_existing_child(parent, output_geo_name, "geo")
+    if existing_out_geo is not None:
+        require_category(existing_out_geo, "Sop", children=True)
+        if auto_emission:
+            existing_merge = _check_existing_child(existing_out_geo, "source_merge1", "object_merge")
+            if existing_merge is not None and existing_merge.parm("objpath1") is None:
+                raise ValueError("object_merge node {} does not expose 'objpath1'".format(existing_merge.path()))
+            _check_existing_child(existing_out_geo, "flipsource1", "flipsource")
+        _check_existing_child(existing_out_geo, "dopimport1", "dopimport")
+        _check_existing_child(existing_out_geo, "filecache1", "filecache")
 
 
 def setup_flip_simulation(
@@ -136,6 +271,23 @@ def setup_flip_simulation(
         else:
             emission_sop = None
 
+        _check_source_collisions(
+            parent,
+            output_geo_name,
+            source_sop.path(),
+            emission_sop.path() if emission_sop is not None else None,
+        )
+        _prevalidate_existing_nodes(
+            parent,
+            network_name,
+            object_name,
+            solver_name,
+            volume_source_name,
+            output_geo_name,
+            include_gravity,
+            auto_emission=(emission_sop is None),
+        )
+
         with ExitStack() as stack:
             dopnet, created_network = _ensure_child(stack, parent, "dopnet", network_name, "dopnet")
             require_category(dopnet, "Dop", children=True)
@@ -181,7 +333,7 @@ def setup_flip_simulation(
                 solv_overrides.update(solver_parameters)
             applied_solver = stack.enter_context(parameter_edit(solver, solv_overrides))
 
-            vol_src_readback = _configure_volumesource(vol_src, emission_sop.path())
+            vol_src_readback = stack.enter_context(_configure_volumesource(vol_src, emission_sop.path()))
 
             solver.setInput(0, flip_obj)
             solver.setInput(_FLIP_SOLVER_SOURCING_INPUT, vol_src)

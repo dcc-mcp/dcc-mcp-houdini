@@ -10,17 +10,20 @@ from __future__ import annotations
 import math
 import os
 import re
+import shutil
 import time
 from contextlib import contextmanager
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Sequence, Tuple
+from typing import Any, Dict, List, Mapping, Optional, Sequence, Tuple
 
 from dcc_mcp_houdini import _isolated_jobs, _rop_jobs
+from dcc_mcp_houdini._domain_graph import base_node_type
 
 MIN_HOUDINI_FLIP_VERSION = (20, 0, 0)
 MAX_SIMULATION_FRAMES = 120
 MAX_SAMPLE_FRAMES = 16
-_FRAME_TOKEN_RE = re.compile(r"\$F([234])?")
+_FRAME_TOKEN_RE = re.compile(r"\$F([234])?(?![A-Za-z0-9_])")
+_HOUDINI_PATH_VAR_RE = re.compile(r"\$(?:HIP|JOB)(?![A-Za-z0-9_])|\$\{(?:HIP|JOB)\}")
 _JOB_KIND = "simulation_cache"
 
 
@@ -62,15 +65,16 @@ def validate_frame_range(
         raise ValueError("frame_range end ({}) must be >= start ({})".format(end, start))
     if step <= 0:
         raise ValueError("frame_range step ({}) must be positive".format(step))
+    frame_count = ((end - start) // step) + 1
+    if frame_count < 1 or frame_count > max_frames:
+        raise ValueError("frame_range produces {} frames; maximum allowed is {}".format(frame_count, max_frames))
     frames = list(range(start, end + 1, step))
-    if not frames or len(frames) > max_frames:
-        raise ValueError("frame_range produces {} frames; maximum allowed is {}".format(len(frames), max_frames))
     return {
         "start": start,
         "end": end,
         "step": step,
         "frames": frames,
-        "frame_count": len(frames),
+        "frame_count": frame_count,
     }
 
 
@@ -98,9 +102,54 @@ def expand_frame_path(pattern: str, frame: int) -> str:
     return _FRAME_TOKEN_RE.sub(_replace, pattern)
 
 
-def expected_frame_files(pattern: str, frame_range: Dict[str, Any]) -> List[Tuple[int, str]]:
+def has_houdini_path_var(pattern: str) -> bool:
+    """Return True when ``pattern`` references ``$HIP`` or ``$JOB``."""
+    return bool(isinstance(pattern, str) and _HOUDINI_PATH_VAR_RE.search(pattern))
+
+
+def _validate_inspection_options(inspect_geometry: Any, max_sample_frames: Any) -> int:
+    if not isinstance(inspect_geometry, bool):
+        raise ValueError("inspect_geometry must be boolean")
+    sample_limit = _require_whole_number(max_sample_frames, "max_sample_frames")
+    if not 1 <= sample_limit <= MAX_SAMPLE_FRAMES:
+        raise ValueError("max_sample_frames must be between 1 and {}".format(MAX_SAMPLE_FRAMES))
+    return sample_limit
+
+
+def _require_filecache_node(hou: Any, cache_node_path: str) -> Any:
+    if not isinstance(cache_node_path, str) or not cache_node_path.startswith("/"):
+        raise ValueError("cache_node_path must be an absolute node path")
+    node = hou.node(cache_node_path)
+    if node is None:
+        raise ValueError("Houdini cache node not found: {}".format(cache_node_path))
+    node_type = node.type()
+    category = node_type.category()
+    if category is None or category.name() != "Sop":
+        raise ValueError("cache_node_path must be a SOP filecache node: {}".format(cache_node_path))
+    if base_node_type(node_type.name()) != "filecache":
+        raise ValueError(
+            "cache_node_path {} has type '{}'; expected 'filecache'".format(cache_node_path, node_type.name())
+        )
+    return node
+
+
+def resolve_frame_path(pattern: str, frame: int, hou: Any = None) -> str:
+    """Resolve Houdini path variables and frame tokens for one integer frame."""
+    hou_text = getattr(hou, "text", None) if hou is not None else None
+    expand_at_frame = getattr(hou_text, "expandStringAtFrame", None)
+    if callable(expand_at_frame):
+        return str(expand_at_frame(pattern, frame)).replace("\\", "/")
+    expanded = expand_frame_path(pattern, frame)
+    if has_houdini_path_var(expanded):
+        raise ValueError(
+            "Cannot expand Houdini path variable ($HIP/$JOB) without hou.text.expandStringAtFrame: {}".format(pattern)
+        )
+    return expanded
+
+
+def expected_frame_files(pattern: str, frame_range: Dict[str, Any], hou: Any = None) -> List[Tuple[int, str]]:
     """Return ``[(frame, path), ...]`` for every frame in a validated range."""
-    return [(frame, expand_frame_path(pattern, frame)) for frame in frame_range["frames"]]
+    return [(frame, resolve_frame_path(pattern, frame, hou=hou)) for frame in frame_range["frames"]]
 
 
 def _sample_indices(count: int, max_samples: int) -> List[int]:
@@ -147,20 +196,18 @@ def verify_cache_files(
     hou: Any = None,
     inspect_geometry: bool = True,
     max_sample_frames: int = 8,
+    expected_before: Optional[Mapping[str, Optional[Dict[str, int]]]] = None,
 ) -> Dict[str, Any]:
-    """Check frame completeness, non-empty size, and optional geometry readability."""
-    if not isinstance(inspect_geometry, bool):
-        raise ValueError("inspect_geometry must be boolean")
-    sample_limit = _require_whole_number(max_sample_frames, "max_sample_frames")
-    if not 1 <= sample_limit <= MAX_SAMPLE_FRAMES:
-        raise ValueError("max_sample_frames must be between 1 and {}".format(MAX_SAMPLE_FRAMES))
+    """Check frame completeness, non-empty size, freshness, and optional geometry readability."""
+    sample_limit = _validate_inspection_options(inspect_geometry, max_sample_frames)
     parsed_range = validate_frame_range(frame_range)
     normalized = validate_output_pattern(pattern, parsed_range["frame_count"])
-    expected = expected_frame_files(normalized, parsed_range)
+    expected = expected_frame_files(normalized, parsed_range, hou=hou)
 
     matched_frames: List[Dict[str, Any]] = []
     missing_frames: List[Dict[str, Any]] = []
     empty_frames: List[Dict[str, Any]] = []
+    stale_frames: List[Dict[str, Any]] = []
     total_bytes = 0
     for frame, path in expected:
         if not os.path.isfile(path):
@@ -170,11 +217,21 @@ def verify_cache_files(
         entry = {"frame": frame, "path": path, "size_bytes": size_bytes}
         if size_bytes <= 0:
             empty_frames.append(entry)
-        else:
-            total_bytes += size_bytes
-            matched_frames.append(entry)
+            continue
+        if expected_before is not None:
+            prior = expected_before.get(path)
+            if prior is not None and _rop_jobs._file_signature(path) == prior:
+                stale_frames.append(entry)
+                continue
+        total_bytes += size_bytes
+        matched_frames.append(entry)
 
-    files_valid = not missing_frames and not empty_frames and len(matched_frames) == parsed_range["frame_count"]
+    files_valid = (
+        not missing_frames
+        and not empty_frames
+        and not stale_frames
+        and len(matched_frames) == parsed_range["frame_count"]
+    )
 
     geometry_samples: List[Dict[str, Any]] = []
     geometry_errors: List[Dict[str, Any]] = []
@@ -206,6 +263,7 @@ def verify_cache_files(
         "matched_frames": matched_frames,
         "missing_frames": missing_frames,
         "empty_frames": empty_frames,
+        "stale_frames": stale_frames,
         "files_valid": files_valid,
         "geometry_inspected": geometry_inspected,
         "geometry_verified": geometry_verified,
@@ -398,8 +456,8 @@ def _trigger_cache_node(node: Any) -> str:
     raise ValueError("Cache node {} exposes neither an 'execute' button nor render()".format(node.path()))
 
 
-def _ensure_output_parent(output_pattern: str, parsed_range: Dict[str, Any]) -> None:
-    first_path = expand_frame_path(output_pattern, parsed_range["frames"][0])
+def _ensure_output_parent(output_pattern: str, parsed_range: Dict[str, Any], hou: Any = None) -> None:
+    first_path = resolve_frame_path(output_pattern, parsed_range["frames"][0], hou=hou)
     parent = Path(first_path).parent
     if str(parent):
         parent.mkdir(parents=True, exist_ok=True)
@@ -414,16 +472,17 @@ def execute_filecache_sync(
     max_sample_frames: int = 8,
 ) -> Dict[str, Any]:
     """Run a bounded cache execution synchronously and verify output artifacts."""
-    check_houdini_version(hou)
-    if not isinstance(cache_node_path, str) or not cache_node_path.startswith("/"):
-        raise ValueError("cache_node_path must be an absolute node path")
-    node = hou.node(cache_node_path)
-    if node is None:
-        raise ValueError("Houdini cache node not found: {}".format(cache_node_path))
+    version = check_houdini_version(hou)
+    sample_limit = _validate_inspection_options(inspect_geometry, max_sample_frames)
+    node = _require_filecache_node(hou, cache_node_path)
     parsed_range = validate_frame_range(frame_range)
     started = time.time()
     with apply_filecache_config(node, output_pattern, frame_range) as readback:
-        _ensure_output_parent(readback["file"], parsed_range)
+        _ensure_output_parent(readback["file"], parsed_range, hou=hou)
+        expected_before = {
+            path: _rop_jobs._file_signature(path)
+            for _, path in expected_frame_files(readback["file"], parsed_range, hou=hou)
+        }
         trigger = _trigger_cache_node(node)
         errors = list(node.errors())
         warnings = list(node.warnings())
@@ -432,7 +491,8 @@ def execute_filecache_sync(
             frame_range,
             hou=hou,
             inspect_geometry=inspect_geometry,
-            max_sample_frames=max_sample_frames,
+            max_sample_frames=sample_limit,
+            expected_before=expected_before,
         )
     elapsed = round(time.time() - started, 3)
     return {
@@ -440,7 +500,7 @@ def execute_filecache_sync(
         "background": False,
         "trigger": trigger,
         "elapsed_secs": elapsed,
-        "houdini_version": ".".join(str(part) for part in check_houdini_version(hou)),
+        "houdini_version": ".".join(str(part) for part in version),
         "readback": readback,
         "node_errors": errors,
         "node_warnings": warnings,
@@ -459,17 +519,9 @@ def launch_simulation_job(
 ) -> Dict[str, Any]:
     """Launch a bounded finite-frame simulation cache in an isolated hython worker."""
     check_houdini_version(hou)
-    if not isinstance(cache_node_path, str) or not cache_node_path.startswith("/"):
-        raise ValueError("cache_node_path must be an absolute node path")
-    node = hou.node(cache_node_path)
-    if node is None:
-        raise ValueError("Houdini cache node not found: {}".format(cache_node_path))
+    sample_limit = _validate_inspection_options(inspect_geometry, max_sample_frames)
+    node = _require_filecache_node(hou, cache_node_path)
     parsed_range = validate_frame_range(frame_range)
-    if not isinstance(inspect_geometry, bool):
-        raise ValueError("inspect_geometry must be boolean")
-    sample_limit = _require_whole_number(max_sample_frames, "max_sample_frames")
-    if not 1 <= sample_limit <= MAX_SAMPLE_FRAMES:
-        raise ValueError("max_sample_frames must be between 1 and {}".format(MAX_SAMPLE_FRAMES))
     if output_pattern is None:
         normalized_pattern = validate_output_pattern(read_filecache_config(node)["file"], parsed_range["frame_count"])
     else:
@@ -478,6 +530,7 @@ def launch_simulation_job(
     executable = _rop_jobs._hython_executable()
     is_ui = bool(hou.isUIAvailable())
     hip_snapshot_owned = False
+    hip_path: Optional[Path] = None
     if is_ui:
         hip_path, _ = _rop_jobs._validate_saved_hip(hou)
         initial, status_path = _isolated_jobs.create_job(
@@ -506,20 +559,26 @@ def launch_simulation_job(
                 "max_sample_frames": sample_limit,
             }
         )
-        if Path(str(hou.hipFile.path())).is_file():
-            hip_path = _rop_jobs._save_owned_hip_snapshot(hou, status_path.parent)
-        else:
-            original_name = hou.hipFile.name()
-            hip_path = status_path.parent / "snapshot.hip"
-            try:
-                hou.hipFile.save(file_name=str(hip_path), save_to_recent_files=False)
-            finally:
-                if hasattr(hou.hipFile, "setName"):
-                    hou.hipFile.setName(original_name)
-        hip_snapshot_owned = True
-        status = _isolated_jobs._read_status(status_path)
-        status["hip_path"] = str(hip_path)
-        _isolated_jobs.write_status(status_path, status)
+        try:
+            source_hip_path = str(hou.hipFile.path())
+            if Path(source_hip_path).is_file():
+                hip_path = _rop_jobs._save_owned_hip_snapshot(hou, status_path.parent)
+            else:
+                original_name = hou.hipFile.name()
+                hip_path = status_path.parent / "snapshot.hip"
+                try:
+                    hou.hipFile.save(file_name=str(hip_path), save_to_recent_files=False)
+                finally:
+                    if hasattr(hou.hipFile, "setName"):
+                        hou.hipFile.setName(original_name)
+            hip_snapshot_owned = True
+            status = _isolated_jobs._read_status(status_path)
+            status["hip_path"] = str(hip_path)
+            status["source_hip_path"] = source_hip_path
+            _isolated_jobs.write_status(status_path, status)
+        except Exception:
+            shutil.rmtree(status_path.parent, ignore_errors=True)
+            raise
 
     worker_path = Path(__file__).resolve().parent / "_simulation_worker.py"
     command = [
