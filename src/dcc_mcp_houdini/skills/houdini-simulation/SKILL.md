@@ -41,6 +41,26 @@ The node type is still resolved by Houdini at runtime. A missing solver or an
 unsupported Houdini build returns a structured skill error instead of silently
 creating a different simulation.
 
+## FLIP liquid vertical slice (runnable & verified)
+
+For FLIP liquids (Houdini 20.0+), five typed tools turn the solver skeleton
+into a bounded, verifiable simulation workflow:
+
+| Tool | Purpose |
+|------|---------|
+| `setup_flip_simulation` | Create or reuse `dopnet`, `flipobject`, `flipsolver`, `volumesource` (`sourceflip`), optional `gravity`, DOP `output`, `dopimport`, and `filecache`. Creates an internal `object_merge` + `flipsource` when `emission_sop_path` is omitted so `source_sop_path` is never mutated. Clears `filecache::2.0` `$FSTART`/`$FEND` expressions and reads back all key parameters. |
+| `run_simulation_cache` | Execute a bounded finite-frame cache (max 120 frames) either in an isolated `hython` worker (`background=true`, default) or inline (`background=false`), returning verification results. |
+| `get_simulation_job` | Poll status, liveness, elapsed time, and terminal cache verification for an isolated simulation cache job. |
+| `cancel_simulation_job` | Cancel an owned simulation cache worker process tree. |
+| `inspect_simulation_cache` | Verify frame completeness, non-empty file sizes, and (when `hou` is available and `inspect_geometry=true`) sampled `hou.Geometry().loadFromFile()` point counts and bounding boxes. |
+
+Version gate and safety:
+
+- Requires Houdini 20.0+ (`hou.applicationVersion()`) and checks that `volumesource` exposes `initialize="sourceflip"` before mutating the scene.
+- In UI sessions, `background=true` requires a clean saved HIP file and never overwrites it. In headless `hython`, an owned HIP snapshot is saved into the job directory and removed when the job reaches a terminal state.
+- `simulation_verified` is reported `true` only when every expected frame exists, is non-empty, has no cook errors, and every sampled geometry frame loads with `point_count > 0`.
+- Pyro and Vellum remain solver skeletons in this package; RBD impulse/velocity behavior is tracked separately.
+
 ## Rigid-body building blocks
 
 | Tool | Creates | Notes |
