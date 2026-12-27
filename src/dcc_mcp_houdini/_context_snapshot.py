@@ -130,7 +130,7 @@ class HoudiniContextSnapshotProvider:
                 pass
 
         # Object count -------------------------------------------------------
-        obj_count = _safe(lambda: len(hou.node("/obj").children()) if hou.node("/obj") is not None else 0)
+        obj_count = _safe(lambda: _read_obj_node_count(hou))
         if obj_count is not None:
             snapshot["obj_node_count"] = int(obj_count)
 
@@ -206,6 +206,12 @@ def _safe(fn: Callable[[], Any]) -> Any:
     except Exception as exc:  # noqa: BLE001 — hou raises hou.OperationFailed etc.
         logger.debug("HoudiniContextSnapshot: probe raised %s", exc)
         return None
+
+
+def _read_obj_node_count(hou: Any) -> int:
+    """Return ``/obj`` child count with a single ``hou.node('/obj')`` lookup."""
+    obj = hou.node("/obj")
+    return len(obj.children()) if obj is not None else 0
 
 
 def _derive_display_name(scene: Optional[str], version: Optional[str]) -> Optional[str]:
