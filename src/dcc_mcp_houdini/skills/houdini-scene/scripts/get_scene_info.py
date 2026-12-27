@@ -12,14 +12,15 @@ def get_scene_info() -> dict:
 
         obj = hou.node("/obj")
         node_count = len(obj.children()) if obj is not None else 0
-        playback = hou.playbar
+        is_new_file = bool(hou.hipFile.isNewFile())
+        play_range = hou.playbar.playbackRange()
         return skill_success(
             "Retrieved Houdini scene information",
-            hip_file=hou.hipFile.name() if not hou.hipFile.isNewFile() else None,
-            hip_has_file=not hou.hipFile.isNewFile(),
+            hip_file=None if is_new_file else hou.hipFile.name(),
+            hip_has_file=not is_new_file,
             frame=hou.frame(),
-            start_frame=playback.playbackRange()[0],
-            end_frame=playback.playbackRange()[1],
+            start_frame=play_range[0],
+            end_frame=play_range[1],
             obj_node_count=node_count,
         )
     except ImportError:
