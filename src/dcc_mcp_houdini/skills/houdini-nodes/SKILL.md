@@ -24,8 +24,8 @@ metadata:
     recall-context:
       app_type: houdini
       domain: modeling
-      workflow-stage: authoring
-      task-category: mutate
+      workflow_stage: authoring
+      task_category: mutate
     requires: []
     produces: [scene_node, node_network]
     preconditions:

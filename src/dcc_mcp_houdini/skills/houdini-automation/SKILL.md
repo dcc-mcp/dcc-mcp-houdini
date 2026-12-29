@@ -24,8 +24,8 @@ metadata:
     recall-context:
       app_type: houdini
       domain: pipeline
-      workflow-stage: pipeline
-      task-category: mutate
+      workflow_stage: pipeline
+      task_category: mutate
     requires: []
     produces: [scene_state, node_network, "file:hip"]
     preconditions:

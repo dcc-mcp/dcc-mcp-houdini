@@ -19,6 +19,11 @@ metadata:
     - setup
     - hython
     - autostart
+    recall-context:
+      app_type: houdini
+      domain: workflow
+      workflow_stage: bootstrap
+      task_category: automate
 ---
 # dcc-mcp-houdini setup
 

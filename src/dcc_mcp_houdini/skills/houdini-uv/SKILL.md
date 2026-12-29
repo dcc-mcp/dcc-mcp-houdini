@@ -15,6 +15,11 @@ metadata:
     tags: [houdini, uv, unwrap, layout, udim, texture, atlas, transform]
     search-hint: "uv unwrap layout atlas pelt flatten transform fuse udim tile texture inspect"
     tools: tools.yaml
+    recall-context:
+      app_type: houdini
+      domain: modeling
+      workflow_stage: authoring
+      task_category: mutate
 ---
 
 # houdini-uv

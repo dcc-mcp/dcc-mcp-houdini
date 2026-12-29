@@ -19,6 +19,11 @@ metadata:
       create wrangle, update vex snippet, validate vex syntax, cook wrangle,
       diagnose vex failure, get vex info, list wrangles
     tools: tools.yaml
+    recall-context:
+      app_type: houdini
+      domain: modeling
+      workflow_stage: authoring
+      task_category: mutate
 ---
 
 # houdini-vex

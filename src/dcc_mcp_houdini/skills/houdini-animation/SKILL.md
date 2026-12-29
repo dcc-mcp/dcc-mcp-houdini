@@ -18,6 +18,11 @@ metadata:
     tags: [houdini, animation, keyframe, channel, timeline, loop, seam, validation, fps, bake, simulation, cache, pipeline]
     search-hint: "keyframe channel timeline frame range fps animation loop seam continuity validate bake simulation cache expression"
     tools: tools.yaml
+    recall-context:
+      app_type: houdini
+      domain: animation
+      workflow_stage: pipeline
+      task_category: mutate
 ---
 
 # houdini-animation

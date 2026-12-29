@@ -27,8 +27,8 @@ metadata:
     recall-context:
       app_type: houdini
       domain: io
-      workflow-stage: interchange
-      task-category: mutate
+      workflow_stage: interchange
+      task_category: mutate
     requires: []
     produces: [export_preset, rop_configuration]
     preconditions:

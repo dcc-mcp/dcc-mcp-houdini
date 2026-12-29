@@ -18,6 +18,11 @@ metadata:
     search-hint: "Houdini modeling state validation topology UV materials bounds hierarchy model-state reference fit cook readback fixed view"
     search-aliases: [modeling validation, geometry acceptance, mesh readback, cross-DCC modeling, reference fit, cook status]
     tools: tools.yaml
+    recall-context:
+      app_type: houdini
+      domain: verification
+      workflow_stage: validation
+      task_category: verify
 ---
 
 # houdini-modeling-validation

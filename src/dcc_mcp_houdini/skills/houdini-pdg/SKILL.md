@@ -16,6 +16,11 @@ metadata:
     tags: [houdini, pdg, top, task, work-item, dependency, scheduler, pipeline]
     search-hint: "pdg top task work item dependency scheduler graph cook inspect"
     tools: tools.yaml
+    recall-context:
+      app_type: houdini
+      domain: pipeline
+      workflow_stage: pipeline
+      task_category: automate
 ---
 
 # houdini-pdg

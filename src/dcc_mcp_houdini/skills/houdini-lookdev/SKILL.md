@@ -18,6 +18,11 @@ metadata:
     tags: [houdini, lookdev, material, shader, vop, matnet, karma, materialx, preset, authoring]
     search-hint: "material shader lookdev parameter connect disconnect assignment preset save load karma materialx vop"
     tools: tools.yaml
+    recall-context:
+      app_type: houdini
+      domain: lookdev
+      workflow_stage: authoring
+      task_category: mutate
 ---
 
 # houdini-lookdev

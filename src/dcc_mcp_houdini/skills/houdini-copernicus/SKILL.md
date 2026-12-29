@@ -17,6 +17,11 @@ metadata:
     tags: [houdini, cop, copernicus, compositing, image, filter, raster, cook, output, validation, terrain, heightfield, fractal, strata]
     search-hint: "cop copernicus image compositing raster blur colorcorrect file filter network cook output artifact terrain heightfield fractal sample strata noise monotoheightfield"
     tools: tools.yaml
+    recall-context:
+      app_type: houdini
+      domain: compositing
+      workflow_stage: authoring
+      task_category: mutate
 ---
 
 # houdini-copernicus

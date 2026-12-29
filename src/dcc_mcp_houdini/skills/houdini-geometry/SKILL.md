@@ -17,6 +17,11 @@ metadata:
     tags: [houdini, geometry, sop, attributes, groups, primitives, curves, guides, grooming, authoring]
     search-hint: "create box sphere grid tube curve, author hair grooming guides root to tip CV cluster, geometry info, point count, attributes, groups, cook errors"
     tools: tools.yaml
+    recall-context:
+      app_type: houdini
+      domain: modeling
+      workflow_stage: authoring
+      task_category: mutate
 ---
 
 # houdini-geometry

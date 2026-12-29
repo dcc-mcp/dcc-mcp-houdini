@@ -19,6 +19,11 @@ metadata:
     tools: tools.yaml
     groups: groups.yaml
     recipes: references/RECIPES.yaml
+    recall-context:
+      app_type: houdini
+      domain: modeling
+      workflow_stage: authoring
+      task_category: mutate
 ---
 
 # houdini-mesh-ops

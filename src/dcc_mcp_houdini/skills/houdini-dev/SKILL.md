@@ -19,6 +19,11 @@ metadata:
     tags: [houdini, development, debug, hot-reload, debugpy, introspection, hom, ui, diagnostics]
     search-hint: "develop houdini tools attach python project hot reload modules run entrypoint script debugpy attach introspect hom node type categories signatures ui snapshot headless diagnostics"
     tools: tools.yaml
+    recall-context:
+      app_type: houdini
+      domain: diagnostics
+      workflow_stage: pipeline
+      task_category: diagnose
 ---
 
 # houdini-dev

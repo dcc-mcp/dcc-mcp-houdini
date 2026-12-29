@@ -18,6 +18,11 @@ metadata:
     tags: [houdini, render, rop, karma, mantra, viewport, flipbook, capture, pipeline, aov, render_layer, takes, denoise, oidn]
     search-hint: "render rop karma mantra viewport capture flipbook screenshot render settings resolution output aov render layer takes stats denoise idenoise oidn optix exr"
     tools: tools.yaml
+    recall-context:
+      app_type: houdini
+      domain: rendering
+      workflow_stage: pipeline
+      task_category: mutate
 ---
 
 # houdini-render

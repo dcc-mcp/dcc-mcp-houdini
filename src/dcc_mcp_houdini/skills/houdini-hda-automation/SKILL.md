@@ -18,6 +18,11 @@ metadata:
     tags: [houdini, hda, otl, digital-asset, pdg, top, rop, render, automation, validation, pipeline]
     search-hint: "hda otl digital asset definition instantiate validate cook pdg top tasks rop output driver render chain dependencies automation"
     tools: tools.yaml
+    recall-context:
+      app_type: houdini
+      domain: assets
+      workflow_stage: pipeline
+      task_category: automate
 ---
 
 # houdini-hda-automation

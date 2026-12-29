@@ -18,6 +18,11 @@ metadata:
     tags: [houdini, scene, hip, selection, camera, bounds]
     search-hint: "new scene, open hip, save hip, get selection, set selection, find nodes, list cameras, bounding box"
     tools: tools.yaml
+    recall-context:
+      app_type: houdini
+      domain: scene
+      workflow_stage: scene
+      task_category: mutate
 ---
 
 # houdini-scene-edit

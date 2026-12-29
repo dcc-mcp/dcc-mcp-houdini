@@ -17,6 +17,11 @@ metadata:
     tags: [houdini, constraints, parent, blend, position, orient, animation, pipeline]
     search-hint: "constraint parent blend position orient transform animation list delete"
     tools: tools.yaml
+    recall-context:
+      app_type: houdini
+      domain: animation
+      workflow_stage: pipeline
+      task_category: mutate
 ---
 
 # houdini-constraints

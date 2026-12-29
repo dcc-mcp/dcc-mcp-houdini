@@ -16,6 +16,11 @@ metadata:
     tags: [houdini, karma, renderer, xpu, cpu, material, light_mixer, lookdev, pipeline]
     search-hint: "karma cpu xpu render samples denoise material override light mixer output exr"
     tools: tools.yaml
+    recall-context:
+      app_type: houdini
+      domain: rendering
+      workflow_stage: pipeline
+      task_category: mutate
 ---
 
 # houdini-karma

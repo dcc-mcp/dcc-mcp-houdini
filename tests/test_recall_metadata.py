@@ -19,6 +19,8 @@ import pytest
 import yaml
 
 _SKILLS_ROOT = Path(__file__).parent.parent / "src" / "dcc_mcp_houdini" / "skills"
+_OPERATOR_SKILLS_ROOT = Path(__file__).parent.parent / "skills"
+_RECALL_CONTEXT_FIELDS = ("app_type", "domain", "workflow_stage", "task_category")
 _TRACKED_SKILLS = (
     "houdini-scripting",
     "houdini-scene",
@@ -53,8 +55,42 @@ def test_skill_has_recall_context(skill_dir: str) -> None:
     ctx = recall.get("recall-context")
     assert isinstance(ctx, dict), skill_dir
     assert ctx.get("app_type") == "houdini"
-    assert ctx.get("workflow-stage")
-    assert ctx.get("task-category")
+    assert ctx.get("domain")
+    assert ctx.get("workflow_stage")
+    assert ctx.get("task_category")
+
+
+def test_shipped_skills_recall_context_coverage() -> None:
+    """All shipped skills (and the root setup skill) declare all four canonical RecallContext fields."""
+    skill_files = sorted(_SKILLS_ROOT.glob("*/SKILL.md"))
+    assert skill_files, "No shipped SKILL.md files found"
+
+    complete = []
+    missing = []
+    for path in skill_files:
+        text = path.read_text(encoding="utf-8")
+        assert text.startswith("---"), path
+        _, fm, _ = text.split("---", 2)
+        parsed = yaml.safe_load(fm)
+        ctx = ((parsed or {}).get("metadata") or {}).get("dcc-mcp", {}).get("recall-context")
+        if isinstance(ctx, dict) and all(
+            isinstance(ctx.get(k), str) and ctx.get(k).strip() for k in _RECALL_CONTEXT_FIELDS
+        ):
+            complete.append(path.parent.name)
+        else:
+            missing.append((path.parent.name, ctx))
+
+    coverage = len(complete) / len(skill_files)
+    assert coverage >= 0.9, f"RecallContext coverage {coverage:.1%} below 90%; missing={missing}"
+    assert not missing, f"Skills missing canonical RecallContext fields: {missing}"
+
+    setup_skill = _OPERATOR_SKILLS_ROOT / "dcc-mcp-houdini-setup" / "SKILL.md"
+    if setup_skill.is_file():
+        _, fm, _ = setup_skill.read_text(encoding="utf-8").split("---", 2)
+        ctx = ((yaml.safe_load(fm) or {}).get("metadata") or {}).get("dcc-mcp", {}).get("recall-context")
+        assert isinstance(ctx, dict), setup_skill
+        for key in _RECALL_CONTEXT_FIELDS:
+            assert isinstance(ctx.get(key), str) and ctx[key].strip(), (setup_skill, key)
 
 
 @pytest.mark.parametrize("skill_dir", _TRACKED_SKILLS)

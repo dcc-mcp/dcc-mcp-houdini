@@ -17,6 +17,11 @@ metadata:
     tags: [houdini, chops, motion-fx, audio, filter, envelope, keyframe, channel, pipeline]
     search-hint: "chop channel motion clip audio filter lag spring noise envelope keyframe export"
     tools: tools.yaml
+    recall-context:
+      app_type: houdini
+      domain: animation
+      workflow_stage: pipeline
+      task_category: mutate
 ---
 
 # houdini-chops

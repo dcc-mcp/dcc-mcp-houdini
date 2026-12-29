@@ -19,6 +19,11 @@ metadata:
     tags: [houdini, graph, connections, inspection, layout, semantic, authoring]
     search-hint: "node connections, network inspection, broken inputs, orphans, cycles, auto layout, user layout preservation, semantic analysis"
     tools: tools.yaml
+    recall-context:
+      app_type: houdini
+      domain: modeling
+      workflow_stage: authoring
+      task_category: mutate
 ---
 
 # houdini-node-graph
