@@ -29,8 +29,8 @@ metadata:
     recall-context:
       app_type: houdini
       domain: pipeline
-      workflow-stage: pipeline
-      task-category: mutate
+      workflow_stage: pipeline
+      task_category: mutate
     requires: []
     produces: [baked_texture, image_file, transfer_map, bake_target_list]
     preconditions:

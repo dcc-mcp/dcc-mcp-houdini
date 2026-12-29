@@ -19,6 +19,11 @@ metadata:
     tags: [houdini, copernicus, cop, unreal, texture, pbr, export, interchange, manifest]
     search-hint: "copernicus unreal pbr texture export import_asset create_texture_material srgb linear /Game manifest"
     tools: tools.yaml
+    recall-context:
+      app_type: houdini
+      domain: interchange
+      workflow_stage: interchange
+      task_category: export
 ---
 
 # houdini-copernicus-unreal

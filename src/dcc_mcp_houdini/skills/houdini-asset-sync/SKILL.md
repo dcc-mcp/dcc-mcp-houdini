@@ -17,6 +17,11 @@ metadata:
       exports: true
       imports: true
     tools: tools.yaml
+    recall-context:
+      app_type: houdini
+      domain: interchange
+      workflow_stage: interchange
+      task_category: export
 ---
 
 # houdini-asset-sync

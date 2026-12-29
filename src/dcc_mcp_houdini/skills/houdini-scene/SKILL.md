@@ -25,8 +25,8 @@ metadata:
     recall-context:
       app_type: houdini
       domain: scene
-      workflow-stage: scene
-      task-category: query
+      workflow_stage: scene
+      task_category: query
     requires: []
     produces: [scene_report]
     preconditions:

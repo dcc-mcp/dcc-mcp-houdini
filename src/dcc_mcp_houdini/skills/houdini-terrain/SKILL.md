@@ -16,6 +16,11 @@ metadata:
     tags: [houdini, heightfield, terrain, erosion, noise, scatter, landscape, volume]
     search-hint: "heightfield terrain landscape erode noise terrace scatter slump flowfield mask inspect"
     tools: tools.yaml
+    recall-context:
+      app_type: houdini
+      domain: modeling
+      workflow_stage: authoring
+      task_category: mutate
 ---
 
 # houdini-terrain

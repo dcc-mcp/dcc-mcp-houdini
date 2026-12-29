@@ -20,6 +20,11 @@ metadata:
       - inspect crowd
       - agent simulation
     tools: tools.yaml
+    recall-context:
+      app_type: houdini
+      domain: simulation
+      workflow_stage: pipeline
+      task_category: mutate
 ---
 
 # houdini-crowds

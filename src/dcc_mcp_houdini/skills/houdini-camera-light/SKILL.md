@@ -16,6 +16,11 @@ metadata:
     tags: [houdini, camera, light, hlight, viewport, view, lookthrough, authoring]
     search-hint: "create camera light hlight intensity color exposure focal resolution frame view look through"
     tools: tools.yaml
+    recall-context:
+      app_type: houdini
+      domain: rendering
+      workflow_stage: authoring
+      task_category: mutate
 ---
 
 # houdini-camera-light

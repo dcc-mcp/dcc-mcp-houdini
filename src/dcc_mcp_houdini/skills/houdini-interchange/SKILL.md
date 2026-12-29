@@ -17,6 +17,11 @@ metadata:
     tags: [houdini, interchange, import, export, usd, alembic, fbx, obj, bgeo, cache]
     search-hint: "import export usd alembic abc fbx obj bgeo cache save geometry interchange"
     tools: tools.yaml
+    recall-context:
+      app_type: houdini
+      domain: interchange
+      workflow_stage: interchange
+      task_category: export
 ---
 
 # houdini-interchange

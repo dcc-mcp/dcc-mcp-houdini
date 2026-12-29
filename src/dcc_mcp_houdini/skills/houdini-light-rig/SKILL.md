@@ -19,6 +19,11 @@ metadata:
     tags: [houdini, light-rig, three-point, hdri, area-light, softbox, lighting, lookdev, ocio, view-transform, authoring]
     search-hint: "three point light rig, key fill rim, HDRI dome world, area softbox, lighting template, studio setup, environment light, aim light, group lights, lighting summary, render view transform, OCIO color transform"
     tools: tools.yaml
+    recall-context:
+      app_type: houdini
+      domain: lookdev
+      workflow_stage: authoring
+      task_category: mutate
 ---
 
 # houdini-light-rig

@@ -18,6 +18,11 @@ metadata:
       Gaussian Splat GSplat relighting Labs normals delight albedo Solaris
       Karma shadow bias dome light Copernicus rasterize camera image refine
     tags: [houdini, gsplat, gaussian-splat, sidefx-labs, solaris, karma, copernicus]
+    recall-context:
+      app_type: houdini
+      domain: rendering
+      workflow_stage: pipeline
+      task_category: mutate
 ---
 
 # Gaussian Splat relighting

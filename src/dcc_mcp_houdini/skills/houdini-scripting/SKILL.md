@@ -25,8 +25,8 @@ metadata:
     recall-context:
       app_type: houdini
       domain: scripting
-      workflow-stage: bootstrap
-      task-category: mutate
+      workflow_stage: bootstrap
+      task_category: mutate
     requires: []
     produces: [scene_state]
     preconditions:

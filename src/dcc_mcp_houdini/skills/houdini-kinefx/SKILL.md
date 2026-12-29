@@ -18,6 +18,11 @@ metadata:
     tags: [houdini, kinefx, rig, skeleton, capture, mocap, retarget, motionclip, motion-mixer, apex, character, animation, pipeline, biped, ragdoll, rig-inversion, fbx, workflow, character-design]
     search-hint: "kinefx rig retarget motion mixer motionclip APEX skeleton pose joint capture mocap character skinning biped ragdoll rig inversion fbx template workflow design codex hyper3d"
     tools: tools.yaml
+    recall-context:
+      app_type: houdini
+      domain: rigging
+      workflow_stage: pipeline
+      task_category: mutate
 ---
 
 # houdini-kinefx

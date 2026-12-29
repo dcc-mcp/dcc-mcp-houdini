@@ -17,6 +17,11 @@ metadata:
     tags: [houdini, parameters, parms, spare, expression, channel, authoring]
     search-hint: "list parameters, get parm, set parm, parm template, menu items, menu labels, spare parameter, channel expression, reference"
     tools: tools.yaml
+    recall-context:
+      app_type: houdini
+      domain: modeling
+      workflow_stage: authoring
+      task_category: mutate
 ---
 
 # houdini-parameters

@@ -27,8 +27,8 @@ metadata:
     recall-context:
       app_type: houdini
       domain: usd
-      workflow-stage: interchange
-      task-category: query
+      workflow_stage: interchange
+      task_category: query
     requires: []
     produces: [usd_stage_report]
     preconditions:

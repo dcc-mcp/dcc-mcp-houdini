@@ -18,6 +18,11 @@ metadata:
     tags: [houdini, object, transform, pivot, rename, parent, flags, authoring]
     search-hint: "rename node, duplicate node, reparent, move node, set flags, lock node, get transform, set transform, set pivot, translate rotate scale"
     tools: tools.yaml
+    recall-context:
+      app_type: houdini
+      domain: scene
+      workflow_stage: authoring
+      task_category: mutate
 ---
 
 # houdini-object-ops

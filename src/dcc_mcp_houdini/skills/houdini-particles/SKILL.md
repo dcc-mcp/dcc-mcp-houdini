@@ -16,6 +16,11 @@ metadata:
     tags: [houdini, pop, particles, dop, forces, points, simulation, validation]
     search-hint: "particles pop popnet points forces wind drag vortex kill replicate sprite inspection"
     tools: tools.yaml
+    recall-context:
+      app_type: houdini
+      domain: simulation
+      workflow_stage: pipeline
+      task_category: mutate
 ---
 
 # houdini-particles

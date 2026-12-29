@@ -27,8 +27,8 @@ metadata:
     recall-context:
       app_type: houdini
       domain: lookdev
-      workflow-stage: authoring
-      task-category: mutate
+      workflow_stage: authoring
+      task_category: mutate
     requires: []
     produces: [scene_node, material]
     preconditions:

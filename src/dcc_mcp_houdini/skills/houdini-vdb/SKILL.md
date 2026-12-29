@@ -16,6 +16,11 @@ metadata:
     tags: [houdini, vdb, volume, sdf, fog, sdf, grid, sparse, convert, resample]
     search-hint: "vdb volume sdf fog grid sparse convert resample smooth combine clip advect inspect"
     tools: tools.yaml
+    recall-context:
+      app_type: houdini
+      domain: simulation
+      workflow_stage: authoring
+      task_category: mutate
 ---
 
 # houdini-vdb

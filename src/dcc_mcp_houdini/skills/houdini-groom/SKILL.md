@@ -16,6 +16,11 @@ metadata:
     tags: [houdini, groom, fur, hair, guides, insect, creature, deformation]
     search-hint: "insect fuzz bee fur hair generate guide deform animated skin groom"
     tools: tools.yaml
+    recall-context:
+      app_type: houdini
+      domain: modeling
+      workflow_stage: authoring
+      task_category: mutate
 ---
 
 ## Naming: `skipped_parameters` is the only name for "not applied"

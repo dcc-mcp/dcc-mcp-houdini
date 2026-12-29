@@ -19,6 +19,11 @@ metadata:
     tags: [houdini, dop, simulation, pyro, flip, rbd, vellum, fracture, constraint, collision, gas, solver, validation]
     search-hint: "pyro flip fluid rbd rigid vellum cloth grains dop solver simulation fracture glue collision gas turbulence cache validate field metadata resolution voxel size pressure velocity"
     tools: tools.yaml
+    recall-context:
+      app_type: houdini
+      domain: simulation
+      workflow_stage: pipeline
+      task_category: mutate
 ---
 
 # houdini-simulation

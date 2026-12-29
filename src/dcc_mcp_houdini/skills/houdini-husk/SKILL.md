@@ -16,6 +16,11 @@ metadata:
     tags: [houdini, husk, usd, hydra, karma, command_line, checkpoint, snapshot, pipeline]
     search-hint: "husk usd render command line hydra karma checkpoint snapshot resume"
     tools: tools.yaml
+    recall-context:
+      app_type: houdini
+      domain: rendering
+      workflow_stage: pipeline
+      task_category: automate
 ---
 
 # houdini-husk

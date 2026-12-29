@@ -19,6 +19,11 @@ metadata:
     tags: [houdini, pipeline, project, job, metadata, validation, dependencies, shot, package, manifest, export]
     search-hint: "project job workspace root asset metadata tag validate scene missing files dependencies manifest collect shot package export frame range cameras caches outputs"
     tools: tools.yaml
+    recall-context:
+      app_type: houdini
+      domain: pipeline
+      workflow_stage: pipeline
+      task_category: automate
 ---
 
 # houdini-pipeline
