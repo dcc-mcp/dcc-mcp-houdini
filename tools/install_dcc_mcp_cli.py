@@ -76,7 +76,8 @@ def _resolve_download_url(tag: Optional[str], asset_name: str) -> str:
 
     When *tag* is ``None`` (latest release), the latest release may have been
     published but its binary assets are still building.  Fall back through
-    the most recent 10 releases so CI doesn't fail on a transient race.
+    the most recent 100 releases so CI doesn't fail when newer releases stop
+    publishing the legacy standalone asset.
     """
     # ── pinned tag: try exactly one release ──
     if tag is not None:
@@ -99,7 +100,7 @@ def _resolve_download_url(tag: Optional[str], asset_name: str) -> str:
         )
 
     # ── latest release with fallback walk ──
-    releases_url = f"https://api.github.com/repos/{REPO}/releases?per_page=10"
+    releases_url = f"https://api.github.com/repos/{REPO}/releases?per_page=100"
     try:
         with urllib.request.urlopen(_request(releases_url), timeout=60) as resp:
             releases = json.loads(resp.read().decode("utf-8"))
