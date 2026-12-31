@@ -1,15 +1,15 @@
-"""Download the standalone ``dcc-mcp-cli`` binary from dcc-mcp-core releases.
+"""Download the standalone ``dcc-mcp-cli`` binary from dcc-mcp-cli releases.
 
 The skill linter (:mod:`tools.lint_skills`) prefers the standalone
 ``dcc-mcp-cli`` binary because it is the exact validator the runtime skill
 loader uses. The binary is published as a per-platform asset on the
-``dcc-mcp/dcc-mcp-core`` GitHub releases, so CI and contributors can fetch it
+``dcc-mcp/dcc-mcp-cli`` GitHub releases, so CI and contributors can fetch it
 with nothing more than the Python standard library.
 
 Usage::
 
     python tools/install_dcc_mcp_cli.py                 # latest release -> ./.tools-bin
-    python tools/install_dcc_mcp_cli.py --tag v0.17.47  # pin a release
+    python tools/install_dcc_mcp_cli.py --tag v0.23.4  # pin a release
     python tools/install_dcc_mcp_cli.py --install-dir /usr/local/bin
 
 When ``GITHUB_PATH`` is set (i.e. inside GitHub Actions) the install directory
@@ -28,7 +28,7 @@ import urllib.error
 import urllib.request
 from typing import Optional
 
-REPO = "dcc-mcp/dcc-mcp-core"
+REPO = "dcc-mcp/dcc-mcp-cli"
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 DEFAULT_INSTALL_DIR = ROOT / ".tools-bin"
 
