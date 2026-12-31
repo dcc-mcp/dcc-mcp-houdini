@@ -86,12 +86,15 @@ def resolve_job_storage(value: Optional[str]) -> Optional[str]:
     """Resolve job_storage_path with env var fallback."""
     if value is not None:
         if not str(value).strip():
-            return ""
+            # An explicit blank disables persistence. Returning an empty path
+            # makes Core treat persistence as enabled and then reject startup
+            # because it cannot open a durable store.
+            return None
         return value
 
     env_val = os.environ.get(ENV_JOB_STORAGE)
     if env_val is not None:
-        return env_val
+        return env_val if env_val.strip() else None
 
     try:
         from dcc_mcp_core import get_data_dir  # noqa: PLC0415

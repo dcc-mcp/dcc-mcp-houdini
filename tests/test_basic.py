@@ -53,6 +53,18 @@ def test_server_options_preserve_explicit_zero(monkeypatch: pytest.MonkeyPatch) 
     assert HoudiniServerOptions(port=0).to_core_options().port == 0
 
 
+def test_blank_job_storage_disables_persistence(monkeypatch: pytest.MonkeyPatch) -> None:
+    """An explicit blank path must opt out instead of enabling an invalid store."""
+    from dcc_mcp_houdini import _env
+    from dcc_mcp_houdini.server import HoudiniServerOptions
+
+    monkeypatch.setenv(_env.ENV_JOB_STORAGE, "   ")
+    assert _env.resolve_job_storage("") is None
+    assert _env.resolve_job_storage(None) is None
+    core_options = HoudiniServerOptions(job_storage_path="").to_core_options()
+    assert core_options.observability.enable_job_persistence is False
+
+
 def test_server_reads_extra_skill_paths_from_environment(
     monkeypatch: pytest.MonkeyPatch,
     tmp_path: Path,

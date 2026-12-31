@@ -1,15 +1,15 @@
-"""Download the standalone ``dcc-mcp-cli`` binary from dcc-mcp-core releases.
+"""Download the standalone ``dcc-mcp-cli`` binary from dcc-mcp-cli releases.
 
 The skill linter (:mod:`tools.lint_skills`) prefers the standalone
 ``dcc-mcp-cli`` binary because it is the exact validator the runtime skill
 loader uses. The binary is published as a per-platform asset on the
-``dcc-mcp/dcc-mcp-core`` GitHub releases, so CI and contributors can fetch it
+``dcc-mcp/dcc-mcp-cli`` GitHub releases, so CI and contributors can fetch it
 with nothing more than the Python standard library.
 
 Usage::
 
     python tools/install_dcc_mcp_cli.py                 # latest release -> ./.tools-bin
-    python tools/install_dcc_mcp_cli.py --tag v0.17.47  # pin a release
+    python tools/install_dcc_mcp_cli.py --tag v0.23.4  # pin a release
     python tools/install_dcc_mcp_cli.py --install-dir /usr/local/bin
 
 When ``GITHUB_PATH`` is set (i.e. inside GitHub Actions) the install directory
@@ -28,7 +28,8 @@ import urllib.error
 import urllib.request
 from typing import Optional
 
-REPO = "dcc-mcp/dcc-mcp-core"
+REPO = "dcc-mcp/dcc-mcp-cli"
+LEGACY_REPO = "dcc-mcp/dcc-mcp-core"
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 DEFAULT_INSTALL_DIR = ROOT / ".tools-bin"
 
@@ -57,10 +58,10 @@ def _request(url: str) -> urllib.request.Request:
     return urllib.request.Request(url, headers=headers)
 
 
-def _release_api_url(tag: Optional[str]) -> str:
+def _release_api_url(tag: Optional[str], repo: str = REPO) -> str:
     if tag:
-        return f"https://api.github.com/repos/{REPO}/releases/tags/{tag}"
-    return f"https://api.github.com/repos/{REPO}/releases/latest"
+        return f"https://api.github.com/repos/{repo}/releases/tags/{tag}"
+    return f"https://api.github.com/repos/{repo}/releases/latest"
 
 
 def _find_asset_in_payload(payload: dict, asset_name: str) -> Optional[str]:
@@ -79,17 +80,23 @@ def _resolve_download_url(tag: Optional[str], asset_name: str) -> str:
     the most recent 100 releases so CI doesn't fail when newer releases stop
     publishing the legacy standalone asset.
     """
-    # ── pinned tag: try exactly one release ──
+    # ── pinned tag: try dcc-mcp-cli first, fall back to legacy dcc-mcp-core on 404 ──
     if tag is not None:
-        api_url = _release_api_url(tag)
-        try:
-            with urllib.request.urlopen(_request(api_url), timeout=60) as resp:
-                payload = json.loads(resp.read().decode("utf-8"))
-        except urllib.error.HTTPError as exc:  # pragma: no cover - network failure path
-            raise SystemExit(f"failed to query {api_url}: HTTP {exc.code} {exc.reason}") from exc
-        except urllib.error.URLError as exc:  # pragma: no cover - network failure path
-            raise SystemExit(f"failed to query {api_url}: {exc.reason}") from exc
+        payload = None
+        for index, repo in enumerate((REPO, LEGACY_REPO)):
+            api_url = _release_api_url(tag, repo=repo)
+            try:
+                with urllib.request.urlopen(_request(api_url), timeout=60) as resp:
+                    payload = json.loads(resp.read().decode("utf-8"))
+                break
+            except urllib.error.HTTPError as exc:  # pragma: no cover - network failure path
+                if exc.code == 404 and index == 0:
+                    continue
+                raise SystemExit(f"failed to query {api_url}: HTTP {exc.code} {exc.reason}") from exc
+            except urllib.error.URLError as exc:  # pragma: no cover - network failure path
+                raise SystemExit(f"failed to query {api_url}: {exc.reason}") from exc
 
+        assert payload is not None
         url = _find_asset_in_payload(payload, asset_name)
         if url is not None:
             return url
